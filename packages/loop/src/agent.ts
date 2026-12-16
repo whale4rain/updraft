@@ -281,8 +281,9 @@ export class Updraft {
     const count = withImages.reduce((sum, item) => sum + (item.message.attachments?.length ?? 0), 0)
     if (count < max) return
     for (const item of withImages.slice(0, -2)) {
-      const { attachments: _dropped, ...rest } = item.message
-      this.messages[item.index] = { ...rest, content: `${rest.content}\n[image dropped; the words above describe that moment]` }
+      const aged: ModelMessage = { ...item.message, content: `${item.message.content}\n[image dropped; the words above describe that moment]` }
+      delete aged.attachments
+      this.messages[item.index] = aged
     }
   }
 

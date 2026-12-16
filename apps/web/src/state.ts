@@ -63,6 +63,8 @@ export function reduce(view: View, action: Action): View {
       return { ...view, lease: action.owner }
     case 'loop':
       return reduceLoop(view, action.event)
+    default:
+      return view
   }
 }
 

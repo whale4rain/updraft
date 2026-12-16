@@ -19,8 +19,8 @@ export function connect(onAction: (action: Action) => void, onFrame: (frame: Fra
   source.addEventListener('error', () => onOpen(false))
   source.addEventListener('frame', event => onFrame(parse(event) as FrameEvent))
   source.addEventListener('loop', event => onAction({ type: 'loop', event: parse(event) as Extract<Action, { type: 'loop' }>['event'] }))
-  source.addEventListener('hello', event => onAction({ type: 'hello', ...(parse(event) as Omit<Extract<Action, { type: 'hello' }>, 'type'>) }))
-  source.addEventListener('page', event => onAction({ type: 'page', ...(parse(event) as { url: string; title: string }) }))
-  source.addEventListener('lease', event => onAction({ type: 'lease', ...(parse(event) as { owner: 'none' | 'agent' | 'human' }) }))
+  source.addEventListener('hello', event => onAction({ ...(parse(event) as Omit<Extract<Action, { type: 'hello' }>, 'type'>), type: 'hello' }))
+  source.addEventListener('page', event => onAction({ ...(parse(event) as { url: string; title: string }), type: 'page' }))
+  source.addEventListener('lease', event => onAction({ ...(parse(event) as { owner: 'none' | 'agent' | 'human' }), type: 'lease' }))
   return () => source.close()
 }

@@ -94,7 +94,6 @@ export class Watcher {
     while (this._now() < end && !options.signal?.aborted) {
       const latest = this._latest
       if (latest && latest.seq !== checked) {
-        checked = latest.seq
         const settled = (await this.settle({ capMs: Math.max(0, Math.min(1_500, end - this._now())), ...(options.signal ? { signal: options.signal } : {}) })) ?? latest
         checked = settled.seq
         const diff = diffFrames(baseline, settled)
