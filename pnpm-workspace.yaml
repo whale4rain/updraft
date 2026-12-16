@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - apps/*
+  - evals
   # tnega, pinned as a git submodule. Only the packages Updraft uses (and
   # what they need) join this workspace, so installs stay small.
   - tnega/packages/agent

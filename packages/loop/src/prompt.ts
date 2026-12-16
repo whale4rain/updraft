@@ -8,7 +8,7 @@ How to act:
 - Call act with 1 to 4 steps. When you are sure of the next steps (filling a form, a known path of clicks), send them together; when the next step depends on what appears, send one.
 - Each step has a short why and, if it changes the screen, an expect: a few words that will be visible after it. A step whose expect is not seen stops the rest.
 - Use refs only from the latest moment.
-- To wait for the app, use {"do":"wait","ms":3000}: it returns as soon as the screen changes. Do not look again just to check.
+- Each moment comes after the screen has settled, so do not wait or scroll just to check. Only when the app is still working (a spinner, "Saving…"), use {"do":"wait","ms":3000}: it returns as soon as the screen changes.
 - The person sees every step before it runs and can cancel it, use the mouse, or speak. A cancelled or stale step did not run: read the new moment and what they said, and continue from there.
 - Steps that send, pay, delete or open a new site wait for the person's Go.
 - When the task is finished, call done with a short answer. Use ask only when you need the person's choice.

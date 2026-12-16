@@ -84,7 +84,8 @@ button, input { font: inherit; color: inherit; }
 .button-send { background: var(--ink); color: var(--bg); }
 
 @media (max-width: 900px) {
-  .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 1fr) 220px; }
+  .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(120px, 1fr); }
+  .screen { aspect-ratio: 16 / 10; }
   .side { grid-template-rows: minmax(0, 1fr); }
   .side .steps, .side .side-title { display: none; }
   .dock { grid-template-columns: minmax(0, 1fr); }

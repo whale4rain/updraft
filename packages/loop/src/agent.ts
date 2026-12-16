@@ -4,6 +4,7 @@ import { advance, describe, guard, holdMs, isSettled, parseStep, type Intent, ty
 import { EventLog } from '@updraft/log'
 import type { Watcher } from '@updraft/stream'
 import { InputLease, VersionClock, validateCommit } from '@updraft/versions'
+import { DEFAULT_COMPACTION, cutPoint, estimateTokens, fold, summarize, type CompactionPolicy } from './compact.js'
 import { Eye, expectMet, targetNow, targetRead, type Moment } from './observe.js'
 import { LOOP_TOOLS, SYSTEM_PROMPT } from './prompt.js'
 import type { LoopEvent, LoopStatus, ScreenDriver } from './types.js'
@@ -30,6 +31,16 @@ export interface UpdraftOptions {
   /** Most images kept in context; older frames age into their words in one batch. */
   maxImages?: number
   maxTokens?: number
+  /** When to fold older moments into a task log; false turns compaction off. */
+  compaction?: Partial<CompactionPolicy> | false
+}
+
+interface PendingCompaction {
+  cut: number
+  started: number
+  log?: string
+  failed?: boolean
+  promise: Promise<void>
 }
 
 type Decision = 'go' | 'cancel'
@@ -61,12 +72,16 @@ export class Updraft {
   private _cursor: { x: number; y: number } | undefined
   private _stopped = false
   private _lastUsage: { promptTokens: number; completionTokens: number } | undefined
+  private _pending: PendingCompaction | undefined
+  private _taskFinished = false
+  private readonly _policy: CompactionPolicy | undefined
 
   constructor(private readonly _options: UpdraftOptions) {
     this.clock = _options.clock ?? new VersionClock()
     this.lease = _options.lease ?? new InputLease()
     this.log = _options.log ?? new EventLog()
     this._allowed = new Set(_options.allowedOrigins ?? [])
+    this._policy = _options.compaction === false ? undefined : { ...DEFAULT_COMPACTION, ..._options.compaction }
     this._eye = new Eye(_options.driver, _options.watcher, this.clock)
     this.lease.subscribe(owner => {
       if (owner === 'human' && this._status === 'acting') this._setStatus('paused', 'you have the mouse')
@@ -162,6 +177,7 @@ export class Updraft {
     const maxSteps = this._options.maxSteps ?? 40
     for (let step = 0; step < maxSteps && !this._stopped; step += 1) {
       if (this._inbox.length) await this._takeMessages()
+      await this._compactAtBoundary()
       const basedOn = this.clock.current
       this._setStatus('thinking')
       const completion = await this._think()
@@ -175,6 +191,7 @@ export class Updraft {
       })
       if (!calls.length) {
         if (completion.content?.trim()) this._emit({ type: 'say', text: completion.content.trim(), final: true })
+        this._taskFinished = true
         return
       }
       let finished = false
@@ -209,7 +226,10 @@ export class Updraft {
           ...(last && moment?.attachments.length ? { attachments: moment.attachments } : {}),
         })
       })
-      if (finished) return
+      if (finished) {
+        this._taskFinished = true
+        return
+      }
       if (calls.some(call => call.name === 'ask') && !this._inbox.length) {
         this._setStatus('asking')
         await new Promise<void>(resolve => { this._messageArrived = resolve })
@@ -220,6 +240,11 @@ export class Updraft {
   }
 
   private async _takeMessages(): Promise<void> {
+    // A new task after a finished one: fold the finished task to a few lines first.
+    if (this._taskFinished && this._policy && this._tokens() >= this._policy.foldMinTokens) {
+      await this._compactNow(this.messages.length)
+    }
+    this._taskFinished = false
     const text = this._inbox.splice(0).join('\n')
     const moment = await this._moment()
     this.messages.push({ role: 'user', content: `${text}\n\n${moment.text}`, ...(moment.attachments.length ? { attachments: moment.attachments } : {}) })
@@ -263,6 +288,84 @@ export class Updraft {
     } finally {
       if (this._thinking === controller) this._thinking = undefined
     }
+  }
+
+  private _tokens(): number {
+    return Math.max(this.contextTokens(), estimateTokens(this.messages))
+  }
+
+  /** Start a background summary of everything but the last few steps. */
+  private _startCompaction(): void {
+    const policy = this._policy
+    if (!policy || this._pending) return
+    const cut = cutPoint(this.messages, policy.keepRecent)
+    if (cut <= 2) return
+    const snapshot = this.messages.slice(0, cut)
+    const pending: PendingCompaction = {
+      cut,
+      started: Date.now(),
+      promise: summarize(this._options.llm, snapshot, policy.keepRecent, this._options.model ? { model: this._options.model } : {})
+        .then(log => { pending.log = log })
+        .catch(() => { pending.failed = true }),
+    }
+    this._pending = pending
+  }
+
+  /**
+   * Between steps: apply a finished background summary; start one from the
+   * early mark; stop and compact in sync from the hard mark.
+   */
+  private async _compactAtBoundary(): Promise<void> {
+    const policy = this._policy
+    if (!policy) return
+    const tokens = this._tokens()
+    if (this._pending?.log !== undefined || this._pending?.failed) {
+      this._applyCompaction('background')
+      return
+    }
+    if (tokens >= policy.hardRatio * policy.budget) {
+      this._startCompaction()
+      if (!this._pending) return
+      this._setStatus('compacting')
+      await this._pending.promise
+      this._applyCompaction('sync')
+      return
+    }
+    if (tokens >= policy.earlyRatio * policy.budget) this._startCompaction()
+  }
+
+  /** Fold up to `cut` now, waiting for the summary. */
+  private async _compactNow(cut: number): Promise<void> {
+    if (this._pending) await this._pending.promise
+    if (this._pending) this._applyCompaction('background')
+    if (cut <= 2) return
+    this._setStatus('compacting')
+    const started = Date.now()
+    const before = this._tokens()
+    let log: string
+    try {
+      log = await summarize(this._options.llm, this.messages.slice(0, cut), 0, this._options.model ? { model: this._options.model } : {})
+    } catch {
+      return
+    }
+    this._replace(fold(this.messages, cut, log))
+    this._emit({ type: 'compacted', mode: 'sync', before, after: estimateTokens(this.messages), ms: Date.now() - started })
+  }
+
+  private _applyCompaction(mode: 'background' | 'sync'): void {
+    const pending = this._pending
+    this._pending = undefined
+    if (!pending || pending.log === undefined) return
+    const before = this._tokens()
+    this._replace(fold(this.messages, pending.cut, pending.log))
+    this._emit({ type: 'compacted', mode, before, after: estimateTokens(this.messages), ms: Date.now() - pending.started })
+  }
+
+  private _replace(messages: ModelMessage[]): void {
+    this.messages.splice(0, this.messages.length, ...messages)
+    this._lastUsage = undefined
+    // The next moment is whole again, with a keyframe.
+    this._eye.reset()
   }
 
   /** Tokens of the last request and reply; what the context holds now. */
@@ -396,6 +499,8 @@ export class Updraft {
 
   private async _run(step: IntentStep): Promise<string | undefined> {
     if (step.do === 'wait') {
+      // The app makes us wait anyway: a good moment to fold older moments.
+      if (this._policy && step.ms >= 2_000 && this._tokens() >= this._policy.waitRatio * this._policy.budget) this._startCompaction()
       const latest = this._options.watcher.latest()
       if (!latest) {
         await new Promise(resolve => setTimeout(resolve, step.ms))

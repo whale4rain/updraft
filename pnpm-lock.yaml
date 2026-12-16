@@ -98,6 +98,24 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@26.6.12)(vite@7.3.8(@types/node@26.6.12)(lightningcss@1.33.0))
 
+  evals:
+    dependencies:
+      '@tnega/browser-playwright':
+        specifier: workspace:*
+        version: link:../tnega/packages/browser/browser-playwright
+      '@tnega/core':
+        specifier: workspace:*
+        version: link:../tnega/packages/core
+      '@tnega/tool-browser':
+        specifier: workspace:*
+        version: link:../tnega/packages/browser/tool-browser
+      '@tnega/tools':
+        specifier: workspace:*
+        version: link:../tnega/packages/tools
+      '@updraft/server':
+        specifier: workspace:*
+        version: link:../apps/server
+
   packages/intent:
     dependencies:
       '@updraft/versions':
