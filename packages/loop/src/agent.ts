@@ -5,7 +5,7 @@ import { EventLog } from '@updraft/log'
 import type { Watcher } from '@updraft/stream'
 import { InputLease, VersionClock, validateCommit } from '@updraft/versions'
 import { DEFAULT_COMPACTION, cutPoint, estimateTokens, fold, summarize, type CompactionPolicy } from './compact.js'
-import { Eye, expectMet, targetNow, targetRead, type Moment } from './observe.js'
+import { Eye, expectMet, type ImageMode, targetNow, targetRead, type Moment } from './observe.js'
 import { LOOP_TOOLS, SYSTEM_PROMPT } from './prompt.js'
 import type { LoopEvent, LoopStatus, ScreenDriver } from './types.js'
 
@@ -31,6 +31,8 @@ export interface UpdraftOptions {
   /** Most images kept in context; older frames age into their words in one batch. */
   maxImages?: number
   maxTokens?: number
+  /** Which pictures moments carry; default `auto` (see `ImageMode`). */
+  images?: ImageMode
   /** When to fold older moments into a task log; false turns compaction off. */
   compaction?: Partial<CompactionPolicy> | false
 }
@@ -82,7 +84,7 @@ export class Updraft {
     this.log = _options.log ?? new EventLog()
     this._allowed = new Set(_options.allowedOrigins ?? [])
     this._policy = _options.compaction === false ? undefined : { ...DEFAULT_COMPACTION, ..._options.compaction }
-    this._eye = new Eye(_options.driver, _options.watcher, this.clock)
+    this._eye = new Eye(_options.driver, _options.watcher, this.clock, _options.images ?? 'auto')
     this.lease.subscribe(owner => {
       if (owner === 'human' && this._status === 'acting') this._setStatus('paused', 'you have the mouse')
     })
@@ -215,7 +217,9 @@ export class Updraft {
           results.push(`Unknown tool ${call.name}.`)
         }
       }
-      const moment = acted && !finished ? await this._moment() : undefined
+      // After a step that failed or went stale, show the screen too: words may have misled.
+      const troubled = this.intents().some(intent => intent.chunk === this._chunk && (intent.state === 'failed' || intent.state === 'stale'))
+      const moment = acted && !finished ? await this._moment({ picture: troubled }) : undefined
       calls.forEach((call, index) => {
         const last = index === calls.length - 1
         this.messages.push({
@@ -250,7 +254,7 @@ export class Updraft {
     this.messages.push({ role: 'user', content: `${text}\n\n${moment.text}`, ...(moment.attachments.length ? { attachments: moment.attachments } : {}) })
   }
 
-  private async _moment(options: { keyframe?: boolean } = {}): Promise<Moment> {
+  private async _moment(options: { keyframe?: boolean; picture?: boolean } = {}): Promise<Moment> {
     const moment = await this._eye.moment(options)
     this._emit({ type: 'moment', v: moment.v, t: moment.t, text: moment.text, ...(moment.image ? { image: moment.image } : {}) })
     return moment

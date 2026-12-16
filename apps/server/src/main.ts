@@ -13,6 +13,7 @@ const { values } = parseArgs({
     headed: { type: 'boolean', default: false },
     demo: { type: 'boolean', default: false },
     hold: { type: 'string' },
+    images: { type: 'string', description: 'auto | changes | keyframes | none' },
     browser: { type: 'string', description: 'Path to a Chromium-based browser' },
   },
 })
@@ -24,6 +25,7 @@ const server = await startUpdraft({
   ...(values.model ? { model: values.model } : {}),
   reasoningEffort: values.effort,
   demo: values.demo,
+  ...(values.images === 'auto' || values.images === 'changes' || values.images === 'keyframes' || values.images === 'none' ? { images: values.images } : {}),
   ...(values.hold ? { holdBaseMs: Number(values.hold) } : {}),
   webRoot: join(here, '..', '..', 'web', 'dist'),
   logPath: values.log ?? join(process.cwd(), '.updraft', `session-${Date.now()}.jsonl`),

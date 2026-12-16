@@ -5,7 +5,7 @@ import type { LLMAdapter } from '@tnega/agent'
 import { PlaywrightBrowserHost, launchPageSource, parseLiveInput, type LaunchSourceOptions } from '@tnega/browser-playwright'
 import { createLlmAdapter } from '@tnega/llm'
 import { EventLog } from '@updraft/log'
-import { Updraft, type LoopEvent } from '@updraft/loop'
+import { Updraft, type ImageMode, type LoopEvent } from '@updraft/loop'
 import { Watcher, type Frame } from '@updraft/stream'
 import { DEMO_PAGE } from './demo.js'
 import { browserDriver, screencast } from './driver.js'
@@ -27,6 +27,7 @@ export interface UpdraftServerOptions {
   logPath?: string
   holdBaseMs?: number
   autoGo?: boolean
+  images?: ImageMode
   /** Serve a sample page at /demo/ and start there. */
   demo?: boolean
 }
@@ -93,6 +94,7 @@ export async function startUpdraft(options: UpdraftServerOptions = {}): Promise<
     log: new EventLog(options.logPath),
     ...(options.holdBaseMs !== undefined ? { holdBaseMs: options.holdBaseMs } : {}),
     ...(options.autoGo ? { autoGo: true } : {}),
+    ...(options.images ? { images: options.images } : {}),
   })
 
   const clients = new Set<ServerResponse>()

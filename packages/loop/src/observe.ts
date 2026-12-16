@@ -1,5 +1,5 @@
 import type { BrowserTree, BrowserTreeChild, BrowserTreeNode } from '@tnega/browser'
-import { pageView, type ViewBasis } from '@tnega/tool-browser/view'
+import { lines, pageView, type ViewBasis } from '@tnega/tool-browser/view'
 import type { ModelAttachment } from '@tnega/session'
 import { cropFrame, diffFrames, frameSize, scaleFrame, type Frame, type Watcher } from '@updraft/stream'
 import type { Box, TargetNow, TargetRead, VersionClock } from '@updraft/versions'
@@ -11,6 +11,18 @@ export const KEYFRAME_WIDTH = 640
 export const KEYFRAME_AREA = 0.3
 /** Widest crop sent as is; wider ones are scaled down. */
 const CROP_MAX_WIDTH = 800
+
+/**
+ * Which pictures a moment carries: `changes` (a keyframe on a new page or a
+ * big change, else a crop of what changed), `keyframes` (only the keyframes),
+ * `none` (words only), or `auto` (words, plus a keyframe when the words are
+ * thin, e.g. a canvas or a page of images, or when asked). On DeepSeek
+ * every picture adds latency, and pages with real text read faster as words.
+ */
+export type ImageMode = 'changes' | 'keyframes' | 'none' | 'auto'
+
+/** Below this many characters of page words, `auto` adds a picture. */
+export const THIN_WORDS = 400
 
 export interface Moment {
   v: number
@@ -32,7 +44,12 @@ export class Eye {
   private _shown: Frame | undefined
   private _tree: BrowserTree | undefined
 
-  constructor(private readonly _driver: ScreenDriver, private readonly _watcher: Watcher, private readonly _clock: VersionClock) {}
+  constructor(
+    private readonly _driver: ScreenDriver,
+    private readonly _watcher: Watcher,
+    private readonly _clock: VersionClock,
+    private readonly _images: ImageMode = 'changes',
+  ) {}
 
   /** The tree of the last moment, for resolving refs. */
   get tree(): BrowserTree | undefined {
@@ -45,7 +62,7 @@ export class Eye {
     this._shown = undefined
   }
 
-  async moment(options: { keyframe?: boolean; signal?: AbortSignal; note?: string } = {}): Promise<Moment> {
+  async moment(options: { keyframe?: boolean; picture?: boolean; signal?: AbortSignal; note?: string } = {}): Promise<Moment> {
     const frame = await this._watcher.settle(options.signal ? { signal: options.signal } : {})
     const tree = await this._driver.tree(options.signal)
     const urlChanged = this._basis !== undefined && this._basis.url !== tree.url
@@ -57,22 +74,24 @@ export class Eye {
     const attachments: ModelAttachment[] = []
     let image: Moment['image']
     let imageNote = ''
-    if (frame) {
+    const thin = this._images === 'auto' && (options.picture === true || lines(tree.nodes).reduce((sum, line) => sum + line.text.length, 0) < THIN_WORDS)
+    const mode = this._images === 'auto' ? (thin ? 'keyframes' : 'none') : this._images
+    if (frame && mode !== 'none') {
       const scale = frameSize(frame).width / Math.max(1, tree.viewport.width)
-      const diff = this._shown && !options.keyframe && !urlChanged ? diffFrames(this._shown, frame) : undefined
+      const diff = this._shown && !options.keyframe && !urlChanged && !options.picture ? diffFrames(this._shown, frame) : undefined
       if (!diff || diff.area >= KEYFRAME_AREA) {
         const small = scaleFrame(frame, KEYFRAME_WIDTH)
         attachments.push({ type: 'image', mediaType: 'image/jpeg', data: small.data })
         image = 'keyframe'
         imageNote = `Image: the whole screen (${tree.viewport.width}×${tree.viewport.height} px, shown at ${small.width}×${small.height}).`
-      } else if (diff.region) {
+      } else if (diff.region && mode === 'changes') {
         const crop = cropFrame(frame, diff.region)
         const data = crop.box.width > CROP_MAX_WIDTH ? scaleFrame({ data: crop.data, width: crop.box.width, height: crop.box.height }, CROP_MAX_WIDTH).data : crop.data
         attachments.push({ type: 'image', mediaType: 'image/jpeg', data })
         image = 'crop'
         const box = toCss(crop.box, scale)
         imageNote = `Image: only the area that changed, x ${box.x}–${box.x + box.width}, y ${box.y}–${box.y + box.height} of the ${tree.viewport.width}×${tree.viewport.height} screen.`
-      } else {
+      } else if (!diff.region) {
         imageNote = 'The screen looks the same as in the last image.'
       }
       if (image) this._shown = frame

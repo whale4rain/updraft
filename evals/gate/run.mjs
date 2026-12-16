@@ -76,7 +76,7 @@ async function tnegaArm(task) {
 async function updraftArm(task) {
   const shop = await startShop()
   const base = `http://127.0.0.1:${shop.address().port}`
-  const server = await startUpdraft({ port: 0, llm: deepseek(MODEL), reasoningEffort: 'low', holdBaseMs: 0, autoGo: true })
+  const server = await startUpdraft({ port: 0, llm: deepseek(MODEL), reasoningEffort: 'low', holdBaseMs: 0, autoGo: true, ...(process.env.IMAGES ? { images: process.env.IMAGES } : {}) })
   const usage = { hit: 0, miss: 0, out: 0, modelMs: 0 }
   let steps = 0
   let answer = null
@@ -109,7 +109,7 @@ for (let rep = 0; rep < reps; rep++) {
   for (const task of TASKS.filter(item => !process.env.ONLY || process.env.ONLY.split(',').includes(item.id))) {
     try {
       const result = await (arm === 'tnega' ? tnegaArm(task) : updraftArm(task))
-      const row = { task: task.id, arm, rep, ...result, costUsd: +cost(result).toFixed(6), answer: result.answer?.slice(0, 160) }
+      const row = { task: task.id, arm: arm === 'updraft' && process.env.IMAGES ? `updraft-${process.env.IMAGES}` : arm, rep, ...result, costUsd: +cost(result).toFixed(6), answer: result.answer?.slice(0, 160) }
       console.log(JSON.stringify(row))
       results.push(row)
     } catch (error) {

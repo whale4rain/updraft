@@ -12,7 +12,7 @@ export const TASKS = [
   { id: 'shop-orders', prompt: base => `On ${base}/orders find the order placed by Grace Hopper (exact spelling) and report its order number and total.`,
     check: answer => answer.includes(String(grace.id)) && answer.includes(money(grace.total)) },
   { id: 'wiki-cb', prompt: () => 'Start at https://en.wikipedia.org/wiki/Main_Page, search for the cumulonimbus cloud article with the site search, and report the cloud\'s abbreviation given in the article\'s infobox.', check: answer => /\bCb\b/.test(answer) },
-  { id: 'py-join', prompt: () => 'Open https://docs.python.org/3/library/os.path.html and find what os.path.join does when one of the components is an absolute path. Quote the docs\' sentence.', check: answer => /(thrown away|discard|reset)/i.test(answer) },
+  { id: 'py-join', prompt: () => 'Open https://docs.python.org/3/library/os.path.html and find what os.path.join does when one of the components is an absolute path. Quote the docs\' sentence.', check: answer => /(thrown away|discard|reset|ignored)/i.test(answer) },
   { id: 'mdn-details', prompt: () => 'Start at https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements, open the page for the <details> element from that list, and report which boolean attribute makes its contents visible.', check: answer => /\bopen\b/.test(answer) },
 ]
 

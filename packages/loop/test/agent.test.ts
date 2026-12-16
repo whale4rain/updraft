@@ -121,11 +121,23 @@ describe('Updraft loop', () => {
     expect(agent.intents()[0]).toMatchObject({ state: 'stale', note: 'ref e99 is not on the screen' })
   })
 
+  it('reads text-rich pages as words, and adds a picture when words are thin or a step went wrong', async () => {
+    const { page, watcher } = setup()
+    page.buttons = Array.from({ length: 30 }, (_, index) => ({ ref: `e${index + 1}`, name: `Setting number ${index + 1} with a long label`, y: 40 + index * 30 }))
+    const model = new ScriptedModel([act('a1', [{ do: 'click', ref: 'e2', why: 'x' }]), act('a2', [{ do: 'click', ref: 'e99', why: 'gone' }]), done('d', 'ok')])
+    const agent = new Updraft({ llm: model, driver: page, watcher, holdBaseMs: 0 })
+    agent.tell('go')
+    await agent.idle()
+    expect(model.calls[0]!.at(-1)!.attachments).toBeUndefined()
+    expect(model.calls[1]!.at(-1)!.attachments).toBeUndefined()
+    expect(model.calls[2]!.at(-1)!.attachments).toHaveLength(1)
+  })
+
   it('ages old frames into words in one batch', async () => {
     const { page, watcher } = setup()
     const replies = Array.from({ length: 9 }, (_, index) => act(`a${index}`, [{ do: 'click', ref: index % 2 ? 'e1' : 'e2', why: 'flip' }]))
     const model = new ScriptedModel([...replies, done('d', 'ok')])
-    const agent = new Updraft({ llm: model, driver: page, watcher, holdBaseMs: 0, maxImages: 4 })
+    const agent = new Updraft({ llm: model, driver: page, watcher, holdBaseMs: 0, maxImages: 4, images: 'changes' })
     agent.tell('flip a lot')
     await agent.idle()
     const images = (messages: readonly { attachments?: unknown[] }[]) => messages.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0)

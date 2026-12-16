@@ -19,7 +19,9 @@ pnpm updraft --demo             # a sample page; or --url https://…
 
 Open <http://127.0.0.1:4710>. Options: `--port`, `--model`, `--effort`
 (default `low`), `--hold <ms>` (shortest Ready hold), `--headed`,
-`--browser <path>`, `--log <file.jsonl>`.
+`--browser <path>`, `--log <file.jsonl>`, `--images auto|changes|keyframes|none`
+(which pictures the model gets; `auto` sends words and adds a picture only
+when the page has little text or a step went wrong).
 
 The model key comes from `DEEPSEEK_API_KEY` (`DEEPSEEK_BASE_URL` to point
 elsewhere). Behind an HTTPS proxy, Node needs `NODE_USE_ENV_PROXY=1` and the
