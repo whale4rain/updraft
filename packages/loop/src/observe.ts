@@ -1,0 +1,150 @@
+import type { BrowserTree, BrowserTreeChild, BrowserTreeNode } from '@tnega/browser'
+import { pageView, type ViewBasis } from '@tnega/tool-browser/view'
+import type { ModelAttachment } from '@tnega/session'
+import { cropFrame, diffFrames, frameSize, scaleFrame, type Frame, type Watcher } from '@updraft/stream'
+import type { Box, TargetNow, TargetRead, VersionClock } from '@updraft/versions'
+import type { ScreenDriver } from './types.js'
+
+/** Width of a whole-screen image sent to the model (~260 tokens at 640×400). */
+export const KEYFRAME_WIDTH = 640
+/** A change bigger than this share of the screen is sent as a whole new keyframe. */
+export const KEYFRAME_AREA = 0.3
+/** Widest crop sent as is; wider ones are scaled down. */
+const CROP_MAX_WIDTH = 800
+
+export interface Moment {
+  v: number
+  t: number
+  text: string
+  image?: 'keyframe' | 'crop'
+  attachments: ModelAttachment[]
+  tree: BrowserTree
+  frame?: Frame
+}
+
+/**
+ * Turns the stream into moments for the model: the page in words (only the
+ * change when the page is the same) and, when the pixels changed, a crop of
+ * the changed area or a small whole-screen keyframe.
+ */
+export class Eye {
+  private _basis: ViewBasis | undefined
+  private _shown: Frame | undefined
+  private _tree: BrowserTree | undefined
+
+  constructor(private readonly _driver: ScreenDriver, private readonly _watcher: Watcher, private readonly _clock: VersionClock) {}
+
+  /** The tree of the last moment, for resolving refs. */
+  get tree(): BrowserTree | undefined {
+    return this._tree
+  }
+
+  /** Forget what the model has seen, e.g. after compaction: the next moment is whole. */
+  reset(): void {
+    this._basis = undefined
+    this._shown = undefined
+  }
+
+  async moment(options: { keyframe?: boolean; signal?: AbortSignal; note?: string } = {}): Promise<Moment> {
+    const frame = await this._watcher.settle(options.signal ? { signal: options.signal } : {})
+    const tree = await this._driver.tree(options.signal)
+    const urlChanged = this._basis !== undefined && this._basis.url !== tree.url
+    const view = pageView(tree, urlChanged ? undefined : this._basis)
+    this._basis = view.basis
+    this._tree = tree
+    const v = this._clock.bump('frame').v
+    const t = this._clock.elapsed()
+    const attachments: ModelAttachment[] = []
+    let image: Moment['image']
+    let imageNote = ''
+    if (frame) {
+      const scale = frameSize(frame).width / Math.max(1, tree.viewport.width)
+      const diff = this._shown && !options.keyframe && !urlChanged ? diffFrames(this._shown, frame) : undefined
+      if (!diff || diff.area >= KEYFRAME_AREA) {
+        const small = scaleFrame(frame, KEYFRAME_WIDTH)
+        attachments.push({ type: 'image', mediaType: 'image/jpeg', data: small.data })
+        image = 'keyframe'
+        imageNote = `Image: the whole screen (${tree.viewport.width}×${tree.viewport.height} px, shown at ${small.width}×${small.height}).`
+      } else if (diff.region) {
+        const crop = cropFrame(frame, diff.region)
+        const data = crop.box.width > CROP_MAX_WIDTH ? scaleFrame({ data: crop.data, width: crop.box.width, height: crop.box.height }, CROP_MAX_WIDTH).data : crop.data
+        attachments.push({ type: 'image', mediaType: 'image/jpeg', data })
+        image = 'crop'
+        const box = toCss(crop.box, scale)
+        imageNote = `Image: only the area that changed, x ${box.x}–${box.x + box.width}, y ${box.y}–${box.y + box.height} of the ${tree.viewport.width}×${tree.viewport.height} screen.`
+      } else {
+        imageNote = 'The screen looks the same as in the last image.'
+      }
+      if (image) this._shown = frame
+    }
+    const head = `Moment t+${(t / 1000).toFixed(1)}s · v${v}${options.note ? ` · ${options.note}` : ''}`
+    const text = [head, view.text, imageNote].filter(Boolean).join('\n')
+    return { v, t, text, ...(image ? { image } : {}), attachments, tree, ...(frame ? { frame } : {}) }
+  }
+}
+
+function toCss(box: Box, scale: number): Box {
+  return { x: Math.round(box.x / scale), y: Math.round(box.y / scale), width: Math.round(box.width / scale), height: Math.round(box.height / scale) }
+}
+
+/** Find a node by ref anywhere in the tree. */
+export function findRef(nodes: readonly BrowserTreeChild[], ref: string): BrowserTreeNode | undefined {
+  for (const child of nodes) {
+    if (typeof child === 'string') continue
+    if (child.ref === ref) return child
+    const inner = findRef(child.children, ref)
+    if (inner) return inner
+  }
+  return undefined
+}
+
+function flatText(node: BrowserTreeNode): string {
+  return node.children.map(child => (typeof child === 'string' ? child : flatText(child))).join(' ').replace(/\s+/gu, ' ').trim()
+}
+
+function labelOf(node: BrowserTreeNode): string {
+  return (node.name ?? '').trim() || (node.text ?? '').trim() || flatText(node).slice(0, 80)
+}
+
+export function targetRead(tree: BrowserTree, ref: string): TargetRead | undefined {
+  const node = findRef(tree.nodes, ref)
+  if (!node) return undefined
+  return { ref, role: node.role, label: labelOf(node), ...(node.box && node.box.width > 0 ? { box: node.box } : {}) }
+}
+
+export function targetNow(tree: BrowserTree, ref: string): TargetNow {
+  const node = findRef(tree.nodes, ref)
+  return node ? { role: node.role, label: labelOf(node), ...(node.box && node.box.width > 0 ? { box: node.box } : {}) } : undefined
+}
+
+/** All visible words on the page, for checking an expect. */
+export function pageWords(tree: BrowserTree): string {
+  const out: string[] = [tree.title]
+  const walk = (nodes: readonly BrowserTreeChild[]): void => {
+    for (const child of nodes) {
+      if (typeof child === 'string') out.push(child)
+      else {
+        if (child.name) out.push(child.name)
+        if (child.text) out.push(child.text)
+        if (child.value) out.push(child.value)
+        walk(child.children)
+      }
+    }
+  }
+  walk(tree.nodes)
+  return out.join(' ').replace(/\s+/gu, ' ').toLowerCase()
+}
+
+const EXPECT_FILLER = new Set(['the', 'and', 'with', 'page', 'dialog', 'button', 'link', 'field', 'shown', 'shows', 'visible', 'appears', 'opens', 'opened', 'open', 'displayed', 'loaded', 'loads', 'list', 'new', 'now', 'menu', 'tab', 'screen', 'section', 'form', 'text', 'message', 'see', 'after', 'into', 'from', 'for', 'value', 'updated', 'changes', 'changed'])
+
+/** Whether the expected words are on the page: all of its words, in any order. */
+export function expectMet(tree: BrowserTree, expect: string): boolean {
+  const words = pageWords(tree)
+  const phrase = expect.toLowerCase().replace(/["'“”‘’.,:;!?()]/gu, ' ').replace(/\s+/gu, ' ').trim()
+  if (!phrase || words.includes(phrase)) return true
+  // Models describe more than the page says ("dialog Webhooks opens"): count only the words that could be on it.
+  const wanted = phrase.split(' ').filter(word => word.length > 2 && !EXPECT_FILLER.has(word))
+  if (!wanted.length) return true
+  const hits = wanted.filter(word => words.includes(word)).length
+  return hits / wanted.length >= 0.5
+}

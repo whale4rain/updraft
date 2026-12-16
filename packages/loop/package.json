@@ -1,0 +1,20 @@
+{
+  "name": "@updraft/loop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@updraft/versions": "workspace:*",
+    "@updraft/intent": "workspace:*",
+    "@updraft/stream": "workspace:*",
+    "@updraft/log": "workspace:*",
+    "@tnega/agent": "workspace:*",
+    "@tnega/session": "workspace:*",
+    "@tnega/tools": "workspace:*",
+    "@tnega/browser": "workspace:*",
+    "@tnega/tool-browser": "workspace:*"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@updraft/stream",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@updraft/versions": "workspace:*",
+    "jpeg-js": "0.4.4"
+  }
+}

@@ -1,0 +1,72 @@
+import type { ToolDefinition } from '@tnega/tools'
+
+export const SYSTEM_PROMPT = `You are Updraft, a fast agent that uses a web browser for the person.
+
+You see the screen as a stream. After your steps you get a moment: the time, the screen version, the page in words (things you can use carry a [ref] such as [e12]), only what changed when the page is the same, and sometimes an image: the whole screen, or a crop of the area that changed.
+
+How to act:
+- Call act with 1 to 4 steps. When you are sure of the next steps (filling a form, a known path of clicks), send them together; when the next step depends on what appears, send one.
+- Each step has a short why and, if it changes the screen, an expect: a few words that will be visible after it. A step whose expect is not seen stops the rest.
+- Use refs only from the latest moment.
+- To wait for the app, use {"do":"wait","ms":3000}: it returns as soon as the screen changes. Do not look again just to check.
+- The person sees every step before it runs and can cancel it, use the mouse, or speak. A cancelled or stale step did not run: read the new moment and what they said, and continue from there.
+- Steps that send, pay, delete or open a new site wait for the person's Go.
+- When the task is finished, call done with a short answer. Use ask only when you need the person's choice.
+Be brief: no explanations outside the tools.`
+
+const noop = (): undefined => undefined
+
+export const LOOP_TOOLS: ToolDefinition[] = [
+  {
+    schema: {
+      name: 'act',
+      description: 'Run 1 to 4 steps on the screen, in order.',
+      parameters: {
+        type: 'object',
+        properties: {
+          steps: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 4,
+            items: {
+              type: 'object',
+              properties: {
+                do: { type: 'string', enum: ['click', 'type', 'select', 'press', 'scroll', 'hover', 'navigate', 'back', 'wait'] },
+                ref: { type: 'string', description: 'Element ref from the latest moment, e.g. e12 (click, type, select, hover).' },
+                text: { type: 'string', description: 'Text to type; replaces the field value.' },
+                submit: { type: 'boolean', description: 'Press Enter after typing.' },
+                values: { type: 'array', items: { type: 'string' }, description: 'Options to choose (select).' },
+                key: { type: 'string', description: 'Key or chord, e.g. Enter, Control+A (press).' },
+                deltaY: { type: 'number', description: 'Pixels to scroll; negative scrolls up.' },
+                url: { type: 'string', description: 'Address to open (navigate).' },
+                ms: { type: 'number', description: 'Longest wait; returns early when the screen changes (wait).' },
+                why: { type: 'string', description: 'A few words: why this step.' },
+                expect: { type: 'string', description: 'A few words that will be visible after this step.' },
+                risky: { type: 'boolean', description: 'True if this step sends, pays, deletes or cannot be undone.' },
+              },
+              required: ['do', 'why'],
+            },
+          },
+        },
+        required: ['steps'],
+      },
+    },
+    execute: noop,
+  },
+  {
+    schema: {
+      name: 'done',
+      description: 'The task is finished. Give the answer or what was done, in one or two sentences.',
+      parameters: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] },
+    },
+    execute: noop,
+  },
+  {
+    schema: {
+      name: 'ask',
+      description: 'Ask the person one short question when you need their choice to go on.',
+      parameters: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'] },
+    },
+    execute: noop,
+  },
+]
