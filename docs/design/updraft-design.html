@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Updraft design</title>
+<meta name="claude:search" content="Design proposal for Updraft, a fast screen agent that watches a live screen stream instead of asking for screenshots. It shows a mock-up of the screen-first interface with a ghost cursor and Ready or Cancelled actions, then explains the video loop, the single low-effort model, compaction timing and versioned conflict handling between the person and the model.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#2d4c59,#a9c9d4);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe6,#174556);--hot:#ff2e7e;--hotink:light-dark(#c8105a,#ff6fa5);--scr:#0a1a22;--scr2:#11303d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3vw,34px);margin-top:0}h3{font-size:19px;margin:1.2em 0 .4em}
+p,li{max-width:70ch}a{color:var(--hotink)}
+code,pre{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}code{overflow-wrap:anywhere}
+pre{background:var(--card);padding:14px 16px;border-radius:10px;overflow-x:auto;margin:.6em 0 1em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:40px 0 28px}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:36px;align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.lead{font-size:18px;color:var(--soft)}
+.ask{background:var(--card);border-radius:12px;padding:16px 18px;margin-top:18px}
+.ask b{color:var(--hotink)}
+/* mock-up */
+.app{background:var(--scr);border-radius:16px;padding:10px;color:#dff1f7;box-shadow:0 18px 50px rgba(6,34,46,.35)}
+.bar{display:flex;gap:8px;align-items:center;font-size:12px;color:#8fb3c0;padding:2px 6px 8px}
+.bar i{width:9px;height:9px;border-radius:50%;background:#26495a;display:inline-block}
+.bar span{margin-inline-start:auto}
+.screen{position:relative;background:#f4f8fa;color:#14232b;border-radius:8px;height:330px;overflow:hidden;font-size:13px}
+.page{padding:16px 20px}
+.page h4{margin:0 0 10px;font:600 17px "Space Grotesk",sans-serif}
+.row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #e1eaee}
+.row span{flex:1}.btn{background:#e3edf1;border-radius:6px;padding:3px 10px;font-size:12px}
+.target{position:absolute;left:calc(100% - 92px);top:172px;width:64px;height:28px;border:2px solid var(--hot);border-radius:7px;box-shadow:0 0 0 4px rgba(255,46,126,.18)}
+.tlabel{position:absolute;left:calc(100% - 210px);top:206px;background:var(--hot);color:#fff;font-size:12px;padding:3px 8px;border-radius:6px;white-space:nowrap}
+svg.path{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ghost{position:absolute;left:30%;top:58%;width:22px;height:22px;animation:glide 2.4s ease-in-out infinite alternate}
+@keyframes glide{from{left:30%;top:58%}to{left:calc(100% - 62px);top:182px}}
+@media(prefers-reduced-motion:reduce){.ghost{animation:none;left:calc(100% - 62px);top:182px}}
+.dock{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 4px 2px}
+.intent{background:var(--scr2);border-radius:10px;padding:9px 12px;font-size:13px}
+.intent b{color:#ff6fa5;font-weight:600}
+.cancel{background:#dff1f7;color:#06222e;border:0;border-radius:9px;font:600 13px Inter;padding:0 14px;height:40px}
+.strip{display:flex;gap:6px;flex-wrap:wrap;padding:8px 4px 4px;font-size:12px}
+.strip span{background:var(--scr2);border-radius:6px;padding:3px 8px;color:#a9c9d4}
+.strip .r{background:var(--hot);color:#fff}.strip .x{text-decoration:line-through;opacity:.7}
+.mic{font-size:12px;color:#8fb3c0;padding:2px 6px}
+.note{font-size:13px;color:var(--soft)}
+/* sections */
+nav.scroll{display:flex;gap:18px;overflow-x:auto;white-space:nowrap;padding:12px 0;font-weight:500}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:3}}
+section{padding:40px 0;border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:18px 0}
+.fig{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig b{display:block;font:600 30px "Space Grotesk",sans-serif;color:var(--hotink)}
+.fig small{color:var(--soft);font-size:13px}
+.tl{margin:14px 0}
+.tl .lbl{font-weight:600;font-size:14px;margin:10px 0 4px}
+.tr{display:flex;height:28px;border-radius:7px;overflow:hidden;font-size:12px}
+.tr div{display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden;color:#06222e}
+.m{background:#9fd3e4}.w{background:#cfe3ea}.s{background:#ffc2d9}.a{background:#ff8fb8}
+:root:where([data-theme=dark]) .w,.w{}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}
+.steps span{background:var(--card);border-radius:9px;padding:8px 12px;font-weight:500}
+.steps .hot{background:var(--hot);color:#fff}
+.steps em{font-style:normal;color:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:10px 0 16px}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.tag{font-size:12px;font-weight:600;color:var(--hotink)}
+footer{padding:30px 0 50px;color:var(--soft);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div class="wrap">
+<header class="hero">
+<div>
+<h1>Updraft: the agent watches the screen, and you see where it will click before it does</h1>
+<p class="lead">A separate repo, a screen-first app, one low-effort DeepSeek model. Speed comes from removing round trips: the screen streams in, the model is woken only when something changes, and it sends a few actions at a time with what it expects to see.</p>
+<div class="ask"><b>What I need from you:</b> agree to start browser-only (Phase U0–U2) and add desktop control after, and say yes or change any of the four answers below. Nothing is built yet; the repo is still empty.</div>
+</div>
+<div>
+<div class="app" aria-label="Mock-up of the Updraft window">
+<div class="bar"><i></i><i></i><i></i>&nbsp; Updraft · watching localhost:5173/settings<span>v 482 · 0.9 s/step</span></div>
+<div class="screen">
+<div class="page"><h4>Team settings</h4>
+<div class="row"><span>Row 0 · Billing</span><b class="btn">Edit</b></div>
+<div class="row"><span>Row 1 · Members</span><b class="btn">Edit</b></div>
+<div class="row"><span>Row 2 · Roles</span><b class="btn">Edit</b></div>
+<div class="row"><span>Row 3 · Webhooks</span><b class="btn">Edit</b></div>
+<div class="row"><span>Row 4 · Audit log</span><b class="btn">Edit</b></div>
+<div class="row"><span>Row 5 · API keys</span><b class="btn">Edit</b></div>
+</div>
+<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M31 60 C 55 62, 75 56, 92 53" fill="none" stroke="#ff2e7e" stroke-width=".5" stroke-dasharray="1.6 1.2" vector-effect="non-scaling-stroke"/></svg>
+<div class="target"></div><div class="tlabel">Edit · Row 3 Webhooks</div>
+<svg class="ghost" viewBox="0 0 24 24"><path d="M3 2l7 19 2.5-7.5L20 11z" fill="#ff2e7e" stroke="#fff" stroke-width="1.5"/></svg>
+</div>
+<div class="dock"><div class="intent"><b>Ready</b> · Click “Edit” on Webhooks · expect: dialog “Webhooks”</div><button class="cancel" type="button">Cancel · Esc</button></div>
+<div class="strip"><span>✓ Open settings</span><span>✓ Scroll</span><span class="x">Click “Members”</span><span class="r">Ready · Click Edit</span><span>Type URL</span></div>
+<div class="mic">“…the webhooks one, not members” — you, 2 s ago (cancelled the old click)</div>
+</div>
+<p class="note">Mock-up, sample content. Pink is always the agent: its cursor, its path, its target.</p>
+</div>
+</header>
+<nav class="scroll"><a href="#numbers">Numbers</a><a href="#video">1 · Video</a><a href="#intent">2 · Intent</a><a href="#compact">3 · Compaction</a><a href="#mvcc">4 · Versions</a><a href="#repo">Repo</a><a href="#phases">Phases</a><a href="#risks">Risks</a></nav>
+
+<section id="numbers">
+<h2>What DeepSeek can do today, measured this afternoon</h2>
+<p>DeepSeek has no video tokens, but <code>deepseek-v4-flash</code> does take images. I sent one real 1280×800 page screenshot and smaller versions, at <code>reasoning_effort: low</code>:</p>
+<div class="figs">
+<div class="fig"><b>701</b><small>input tokens for a full 1280×800 frame</small></div>
+<div class="fig"><b>259</b><small>tokens at 640×400, enough to find a button</small></div>
+<div class="fig"><b>0.9–1.6 s</b><small>per call with one image, low effort</small></div>
+<div class="fig"><b>512 / 701</b><small>tokens cached on the second identical call</small></div>
+</div>
+<p>From the earlier tests: page changes instead of whole pages cut cost 69 to 77 % (tnega PR #132), watching instead of polling saved 11 % time, and the model is only half of a task's time; the other half is waiting for the app. So the loop has to cut <em>both</em> the number of model calls and the dead time between them.</p>
+</section>
+
+<section id="video">
+<h2>1 · Video in, no screenshot requests</h2>
+<div class="two"><div>
+<p>The model never asks to look. A local <b>screen stream</b> runs all the time (browser: CDP screencast, which tnega already uses for the side-panel view; desktop later: ScreenCaptureKit / the cua driver at 10–15 fps). A watcher on our side turns the stream into a few <b>moments</b> the model needs:</p>
+<ol>
+<li><b>Settle.</b> After an action, wait until the screen stops changing for ~150 ms (or the page fires load / network idle), not a fixed sleep.</li>
+<li><b>Diff.</b> Compare tiles of the new frame with the last frame the model saw. Unchanged: nothing is sent. Changed: send a crop of the changed region plus a line of words from the accessibility tree (“dialog ‘Webhooks’ opened, 3 fields”).</li>
+<li><b>Keyframe</b> at 640 px wide (~260 tokens) only on navigation, a big change, or when the model was confused.</li>
+<li><b>Watch.</b> While the agent waits on the app, changes wake it, as <code>browser_watch</code> did in the DeepSeek test; ticking numbers do not.</li>
+</ol>
+<p>Every frame carries its time since start (“t+12.4 s”), so the model sees time passing, the way a real stream does.</p>
+</div><div>
+<h3>Action chunks: fewer round trips</h3>
+<p>The big win is not the stream itself but what it allows: the model sends 1 to 4 actions at once, each with an <b>expect</b> (“dialog Webhooks”). The runner does them back to back and checks each expect locally from the stream. The model is called again only when a chunk finishes, an expect fails, the screen changes in a way nobody expected, or you speak.</p>
+<div class="tl">
+<div class="lbl">Today’s loop, 3 clicks (estimate)</div>
+<div class="tr"><div class="m" style="width:16%">model</div><div class="a" style="width:4%"></div><div class="w" style="width:12%">wait</div><div class="s" style="width:5%">shot</div><div class="m" style="width:16%">model</div><div class="a" style="width:4%"></div><div class="w" style="width:12%">wait</div><div class="s" style="width:5%">shot</div><div class="m" style="width:16%">model</div><div class="a" style="width:4%"></div><div class="w" style="width:6%"></div></div>
+<div class="lbl">Updraft, same 3 clicks in one chunk (estimate)</div>
+<div class="tr"><div class="m" style="width:16%">model</div><div class="a" style="width:4%"></div><div class="w" style="width:5%">settle</div><div class="a" style="width:4%"></div><div class="w" style="width:5%"></div><div class="a" style="width:4%"></div><div class="w" style="width:5%"></div></div>
+<p class="note">Blue = model, pink = action, grey = waiting, rose = screenshot round trip. Widths are an estimate from the 0.9–1.6 s calls above, not a measurement; Phase U2 measures it.</p>
+</div>
+</div></div>
+</section>
+
+<section id="intent">
+<h2>2 · One model, low effort, and every action shows its intent first</h2>
+<div class="two"><div>
+<p>One model does everything: <code>deepseek-v4-flash</code>, low effort, no planner and worker split, no second model for safety. The prompt and tools stay fixed for the whole session so each step hits the cache (tnega’s frame rule from PR #130).</p>
+<p>Each action the model sends is an <b>intent</b>:</p>
+<pre>{ "do": "click", "target": { "ref": "e41", "label": "Edit · Webhooks", "box": [1188,206,64,28] },
+  "why": "open webhook settings", "expect": "dialog Webhooks",
+  "risk": "low", "basedOn": 482 }</pre>
+<p>The screen shows it before it runs: the pink target box with its label, the ghost cursor gliding along its path, and the intent chip with <b>Cancel · Esc</b>. The glide is the hold time, so watching costs no extra wait.</p>
+</div><div>
+<h3>Lifecycle</h3>
+<div class="steps"><span>Proposed</span><em>→</em><span class="hot">Ready</span><em>→</em><span>Running</span><em>→</em><span>Done</span></div>
+<div class="steps"><em>or</em><span>Cancelled</span><em>by you</em><span>Stale</span><em>screen changed</em><span>Failed</span><em>expect not met</em></div>
+<table class="stack"><thead><tr><th>Risk</th><th>Ready hold</th><th>Who says go</th></tr></thead><tbody>
+<tr><td>Look, scroll, hover, wait</td><td>none</td><td>runs at once</td></tr>
+<tr><td>Click, type in a field (low)</td><td>the cursor glide, 250–400 ms</td><td>runs unless you cancel</td></tr>
+<tr><td>Send, pay, delete, submit, type a secret, new app or site (high)</td><td>until you press Go</td><td>you, or a standing “allow” for that site</td></tr>
+</tbody></table>
+<p>The <b>guard</b> runs in parallel, not as an extra model call: local rules mark risk from the target label and role (button text like Send, Delete, Pay; password fields; a different origin), plus tnega’s per-app tiers (look / click / full). The model’s own <code>risk</code> can only raise a level, never lower it. A cancel goes back to the model as an event with your words, if any.</p>
+</div></div>
+</section>
+
+<section id="compact">
+<h2>3 · Compaction at quiet moments, and in sync when it must</h2>
+<div class="two"><div>
+<p>A stream fills context fast, so there are two cheap steps before any summary:</p>
+<ol>
+<li><b>Frames age into words.</b> Only the last 2 images stay as pictures. This is done only at compaction, so the cached prefix is never rewritten between steps.</li>
+<li><b>Moments fold into the task log.</b> The log keeps the task, your corrections word for word, what is done, where we are, and an index back to the raw events (tnega’s <code>recall</code> pattern).</li>
+</ol>
+<p>The intent queue, versions and the stream live outside the context, so compaction never loses a Ready action.</p>
+</div><div>
+<table class="stack"><thead><tr><th>When</th><th>How</th><th>Why then</th></tr></thead><tbody>
+<tr><td>Context ≥ 55 %</td><td>background summary, applied at the next chunk boundary</td><td>costs no time (tnega PR #130 style)</td></tr>
+<tr><td>Waiting on the app &gt; 2 s</td><td><b>sync</b> compaction inside the wait</td><td>the time is already lost</td></tr>
+<tr><td>You give a new task</td><td><b>sync</b>, fold the finished task to a few lines</td><td>clean start, still cached after</td></tr>
+<tr><td>Context ≥ 80 %</td><td><b>sync</b>: hold Ready intents, compact, re-check them against the new version, go on</td><td>hard stop, never mid-chunk</td></tr>
+</tbody></table>
+<p>Never during a running chunk or while a high-risk intent waits for you.</p>
+</div></div>
+</section>
+
+<section id="mvcc">
+<h2>4 · Versions decide who wins: you, always, and stale actions never run</h2>
+<div class="two"><div>
+<p>Everything that changes the world bumps one counter, the <b>screen version</b>: a settled frame, an agent action, your mouse or keys, a message from you. Each intent records <code>basedOn</code>, the version the model looked at, and what it read: the target’s ref, box and label.</p>
+<p>Just before an intent runs (commit), the runner validates it, optimistic concurrency style:</p>
+<ol>
+<li>Did <b>you</b> touch input or send a message after <code>basedOn</code>? → Stale, not run.</li>
+<li>Did the <b>target region</b> change (label, box moved, gone)? → Stale, not run.</li>
+<li>Only other parts of the screen changed? → still valid, runs. Row-level, not whole-screen, so a clock ticking in a corner does not block it.</li>
+</ol>
+<p>Input is a lease: the agent holds it only while an intent runs. Your real mouse or keyboard takes it at once; the agent pauses until you are idle 2 s or say “go on”.</p>
+</div><div>
+<table class="stack"><thead><tr><th>Event</th><th>Ready intents</th><th>Model call in flight</th></tr></thead><tbody>
+<tr><td>You speak or type</td><td>all older ones: Cancelled</td><td>aborted; new call with your words and the latest frame</td></tr>
+<tr><td>You move the mouse or press a key</td><td>held; re-validated on resume</td><td>kept; its result is checked against the new version</td></tr>
+<tr><td>You press Cancel / Esc</td><td>that one Cancelled, rest of chunk dropped</td><td>new call: “you cancelled X”</td></tr>
+<tr><td>Unexpected screen change</td><td>those touching the change: Stale</td><td>kept if unrelated</td></tr>
+<tr><td>Expect not met</td><td>rest of chunk dropped</td><td>new call with the diff</td></tr>
+</tbody></table>
+<p>Every event and intent goes to a durable log with its version, so a session can be replayed and shows the same decisions.</p>
+</div></div>
+</section>
+
+<section id="repo">
+<h2>The repo: tnega as a pinned submodule, like Virga</h2>
+<div class="two"><div>
+<p><code>whale4rain/updraft</code> uses tnega the way Virga does: <code>tnega/</code> as a git submodule, no edits inside it; any hook it needs is a generic PR to tnega first.</p>
+<table class="stack"><thead><tr><th>Reused from tnega</th><th>For</th></tr></thead><tbody>
+<tr><td><code>@tnega/core</code></td><td>Fiber, services, plugins</td></tr>
+<tr><td><code>@tnega/llm</code></td><td>DeepSeek client, streaming, abort</td></tr>
+<tr><td><code>@tnega/browser-playwright</code></td><td>pages, screencast, actions, <code>tree()</code></td></tr>
+<tr><td><code>@tnega/computer-cua</code>, <code>computer-image</code>, <code>computer-tiers</code></td><td>desktop control, crops, per-app tiers (later)</td></tr>
+<tr><td><code>@tnega/compaction</code></td><td>summary prompt, index, recall</td></tr>
+</tbody></table>
+</div><div>
+<table class="stack"><thead><tr><th>New in Updraft</th><th>Does</th></tr></thead><tbody>
+<tr><td><code>packages/stream</code></td><td>screen sources, settle, tile diff, moments</td></tr>
+<tr><td><code>packages/intent</code></td><td>intent type, lifecycle, guard rules</td></tr>
+<tr><td><code>packages/versions</code></td><td>version counter, input lease, commit validation</td></tr>
+<tr><td><code>packages/loop</code></td><td>the one-model loop, chunks, expects, compaction timing</td></tr>
+<tr><td><code>packages/log</code></td><td>durable event log and replay</td></tr>
+<tr><td><code>apps/web</code></td><td>the screen-first UI above (desktop overlay later)</td></tr>
+</tbody></table>
+<p>“Skydive” is not used in any name, file or text.</p>
+</div></div>
+</section>
+
+<section id="phases">
+<h2>Phases, browser first</h2>
+<div class="steps"><span class="hot">U0 stream + UI</span><em>→</em><span>U1 intents + guard</span><em>→</em><span>U2 chunks + versions</span><em>→</em><span>U3 compaction</span><em>→</em><span>U4 desktop</span></div>
+<table class="stack"><thead><tr><th>Phase</th><th>Done when</th></tr></thead><tbody>
+<tr><td>U0</td><td>Browser screencast in the web UI, watcher emits moments, one-action loop works end to end on DeepSeek</td></tr>
+<tr><td>U1</td><td>Ghost cursor, target box, Ready / Cancelled, guard holds high-risk actions; tests for every lifecycle path</td></tr>
+<tr><td>U2</td><td>Action chunks with expects; your typing and mouse win; replay test shows a stale intent never runs</td></tr>
+<tr><td>U3</td><td>Frames age into words; background and sync compaction; a 200-step session stays under the window</td></tr>
+<tr><td>U4</td><td>Electron overlay on Mac and Windows with the cua driver; needs your computer for checks</td></tr>
+</tbody></table>
+<p><b>Gate</b> after U2: the 6 real browser tasks from the perception test, 3 runs each, against tnega’s browser tools on the same model. Pass = same success, at least 40 % less time. Report goes in <code>docs/eval/</code>.</p>
+</section>
+
+<section id="risks">
+<h2>Risks and what I am not sure of</h2>
+<ul>
+<li><b>Images in the cache.</b> Two identical calls cached 512 of 701 tokens, so images seem to cache, but only measured once. If they do not, keyframes cost more and we lean harder on crops and words.</li>
+<li><b>Flash on small crops.</b> It found the right button on a full frame. Small crops lose context; each crop gets a one-line “where this is” caption. U0 checks this.</li>
+<li><b>Chunks go wrong faster.</b> Expects and the version check are the brakes; high-risk actions never ride in a chunk unheld.</li>
+<li><b>Desktop capture</b> differs per OS and needs permissions; that is why it is last and needs your machine.</li>
+</ul>
+</section>
+</div>
+<footer><div class="wrap">Written 2026-12-16. Numbers in “Measured” are from 7 DeepSeek calls today (deepseek-v4-flash, low effort) and the earlier tnega tests (PR #132, the 12-15 DeepSeek test). Timeline widths are estimates.</div></footer>
+</body></html>
