@@ -115,6 +115,9 @@ importers:
       '@updraft/server':
         specifier: workspace:*
         version: link:../apps/server
+      '@updraft/stream':
+        specifier: workspace:*
+        version: link:../packages/stream
 
   packages/intent:
     dependencies:

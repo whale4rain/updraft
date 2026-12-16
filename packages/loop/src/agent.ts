@@ -483,8 +483,10 @@ export class Updraft {
       this.clock.bump('agent', { note: intent.id })
       const box = intent.target?.box
       if (box) this._cursor = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-      if (intent.expect && !(await this._expect(intent.expect))) {
-        this._move(intent, 'failed', `expected "${intent.expect}", not on the screen`)
+      // The last step of a batch stops nothing, so it gets one look instead of a wait.
+      const last = intent === intents.at(-1) || first.id === intents.at(-1)?.id
+      if (intent.expect && !(await this._expect(intent.expect, last ? 0 : undefined))) {
+        this._move(intent, 'failed', `ran, but "${intent.expect}" is not on the screen`)
         stopped = true
         continue
       }
@@ -513,8 +515,8 @@ export class Updraft {
     return result.note
   }
 
-  private async _expect(expect: string): Promise<boolean> {
-    const end = Date.now() + (this._options.expectTimeoutMs ?? 2_500)
+  private async _expect(expect: string, timeoutMs = this._options.expectTimeoutMs ?? 1_500): Promise<boolean> {
+    const end = Date.now() + timeoutMs
     for (;;) {
       await this._options.watcher.settle({ capMs: 800 })
       const tree = await this._options.driver.tree()

@@ -39,6 +39,13 @@ describe('validateCommit', () => {
     expect(validateCommit({ basedOn, target }, clock, { role: 'button', label: 'Delete', box: target.box }).ok).toBe(false)
     expect(validateCommit({ basedOn, target }, clock, { role: 'button', label: 'Edit', box: { ...target.box, y: 160 } }).ok).toBe(false)
   })
+
+  it('lets the same element move when the batch itself changed the page', () => {
+    const clock = new VersionClock()
+    const basedOn = clock.bump('frame').v
+    clock.bump('agent')
+    expect(validateCommit({ basedOn, target }, clock, { role: 'button', label: 'Edit', box: { ...target.box, y: 400 } }).ok).toBe(true)
+  })
 })
 
 describe('InputLease', () => {

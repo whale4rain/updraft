@@ -196,7 +196,10 @@ export function validateCommit(
   if (now.role !== target.role || squash(now.label) !== squash(target.label)) {
     return { ok: false, reason: `target ${target.ref} changed from ${target.role} "${target.label}" to ${now.role} "${now.label}"` }
   }
-  if (target.box && now.box && moved(target.box, now.box)) {
+  // A batch's own earlier steps may scroll or reflow the page; the same element
+  // (same ref, role and name) is still the right target then.
+  const agentActed = clock.since(intent.basedOn).some(entry => entry.source === 'agent')
+  if (!agentActed && target.box && now.box && moved(target.box, now.box)) {
     return { ok: false, reason: `target ${target.ref} moved` }
   }
   return { ok: true }
