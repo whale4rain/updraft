@@ -52,6 +52,9 @@ interface Waiting {
   resolve: (decision: Decision, note: string) => void
 }
 
+/** Moments in a row with no change before the loop tells the model. */
+const QUIET_NUDGE = 3
+
 const STOP_NOTE = 'not run: an earlier step in this batch stopped'
 
 export class Updraft {
@@ -75,6 +78,7 @@ export class Updraft {
   private _stopped = false
   private _lastUsage: { promptTokens: number; completionTokens: number } | undefined
   private _pending: PendingCompaction | undefined
+  private _quiet = 0
   private _taskFinished = false
   private readonly _policy: CompactionPolicy | undefined
 
@@ -220,13 +224,16 @@ export class Updraft {
       // After a step that failed or went stale, show the screen too: words may have misled.
       const troubled = this.intents().some(intent => intent.chunk === this._chunk && (intent.state === 'failed' || intent.state === 'stale'))
       const moment = acted && !finished ? await this._moment({ picture: troubled }) : undefined
+      // Steps that change nothing, again and again, mean the model is searching: say so once.
+      this._quiet = moment && /\nNo change in the (page|viewport)\./u.test(moment.text) ? this._quiet + 1 : 0
+      const nudge = this._quiet === QUIET_NUDGE ? `\n\nYour last ${QUIET_NUDGE} steps changed nothing on the screen. If the answer is in the page words you already have, read them again and finish; otherwise try a different way.` : ''
       calls.forEach((call, index) => {
         const last = index === calls.length - 1
         this.messages.push({
           role: 'tool',
           tool_call_id: call.id,
           name: call.name,
-          content: last && moment ? `${results[index] ?? ''}\n\n${moment.text}` : results[index] ?? '',
+          content: last && moment ? `${results[index] ?? ''}\n\n${moment.text}${nudge}` : results[index] ?? '',
           ...(last && moment?.attachments.length ? { attachments: moment.attachments } : {}),
         })
       })

@@ -133,6 +133,17 @@ describe('Updraft loop', () => {
     expect(model.calls[2]!.at(-1)!.attachments).toHaveLength(1)
   })
 
+  it('tells the model once when its steps keep changing nothing', async () => {
+    const { page, watcher } = setup()
+    const presses = Array.from({ length: 4 }, (_, index) => act(`p${index}`, [{ do: 'press', key: 'End', why: 'look further' }]))
+    const model = new ScriptedModel([...presses, done('d', 'ok')])
+    const agent = new Updraft({ llm: model, driver: page, watcher, holdBaseMs: 0 })
+    agent.tell('find it')
+    await agent.idle()
+    const nudges = agent.messages.filter(message => message.content.includes('changed nothing on the screen'))
+    expect(nudges).toHaveLength(1)
+  })
+
   it('ages old frames into words in one batch', async () => {
     const { page, watcher } = setup()
     const replies = Array.from({ length: 9 }, (_, index) => act(`a${index}`, [{ do: 'click', ref: index % 2 ? 'e1' : 'e2', why: 'flip' }]))
