@@ -1,6 +1,6 @@
 import type { BrowserBox, BrowserTree, BrowserTreeChild, BrowserTreeNode } from '@tnega/browser'
 import type { ComputerService, ComputerStep, ComputerTree, ComputerWindow } from '@tnega/computer'
-import type { IntentStep } from '@updraft/intent'
+import { webAddress, type IntentStep } from '@updraft/intent'
 import type { ScreenDriver } from '@updraft/loop'
 
 /**
@@ -221,6 +221,23 @@ interface Last {
   frame: WindowFrame
   /** Screenshot-pixel boxes by ref, for hover and scroll. */
   shots: Map<string, BrowserBox>
+  /** Roles by ref, to tell a one-line field from a document. */
+  roles?: Map<string, string>
+}
+
+/** Taller than this (points) is a text area or a document, not a one-line field. */
+const ONE_LINE_MAX = 48
+
+/**
+ * Whether typing may replace the field's whole value (select all, then type),
+ * as in the browser: only for one-line fields. In a document, select-all would
+ * select the whole document, so the text goes in at the caret instead.
+ */
+export function replacesValue(ref: string, last: Last): boolean {
+  const role = last.roles?.get(ref)
+  if (role !== undefined && !['textbox', 'searchbox', 'combobox', 'spinbutton'].includes(role)) return false
+  const box = last.shots.get(ref)
+  return !box || box.height * last.frame.scale <= ONE_LINE_MAX
 }
 
 /**
@@ -244,8 +261,8 @@ export function computerSteps(step: Exclude<IntentStep, { do: 'wait' | 'navigate
     case 'hover': return [{ op: 'hover', windowId, ...center(step.ref) }]
     case 'type': return [
       { op: 'click', windowId, element: element(step.ref) },
-      // Typing replaces the field's value, as in the browser.
-      { op: 'key', windowId, keys: [primary, 'a'] },
+      // A one-line field's value is replaced, as in the browser; a document is typed into at the caret.
+      ...(replacesValue(step.ref, last) ? [{ op: 'key' as const, windowId, keys: [primary, 'a'] }] : []),
       { op: 'type', windowId, text: step.text },
       ...(step.submit ? [{ op: 'key' as const, windowId, keys: ['enter'] }] : []),
     ]
@@ -284,8 +301,13 @@ export function computerDriver(options: ComputerDriverOptions): ScreenDriver & {
       const read = await computer.tree(window.id, { frames: true, ...(signal ? { signal } : {}) })
       const { tree, frame } = toTree(read, window, map, shotMax)
       const shots = new Map<string, BrowserBox>()
-      for (const row of parseRows(read.markdown)) if (row.index !== undefined && row.shot) shots.set(`e${row.index}`, row.shot)
-      last = { windowId: window.id, snapshotId: read.snapshotId, frame, shots }
+      const roles = new Map<string, string>()
+      for (const row of parseRows(read.markdown)) {
+        if (row.index === undefined) continue
+        roles.set(`e${row.index}`, row.role)
+        if (row.shot) shots.set(`e${row.index}`, row.shot)
+      }
+      last = { windowId: window.id, snapshotId: read.snapshotId, frame, shots, roles }
       return tree
     },
     async act(step, signal) {
@@ -295,15 +317,18 @@ export function computerDriver(options: ComputerDriverOptions): ScreenDriver & {
         return { note: result.note }
       }
       if (step.do === 'navigate') {
+        // Only web addresses, never a file or another app's scheme.
+        const address = webAddress(step.url)
+        if (!address) throw new Error(`${step.url} is not a web address`)
         if (options.openUrl) {
-          await options.openUrl(step.url)
-          return { note: `opened ${step.url} in the browser` }
+          await options.openUrl(address.href)
+          return { note: `opened ${address.href} in the browser` }
         }
         if (!last) throw new Error('no window to navigate in')
         const windowId = last.windowId
         const result = await computer.act({ op: 'steps', windowId, steps: [
           { op: 'key', windowId, keys: [primary, 'l'] },
-          { op: 'type', windowId, text: step.url },
+          { op: 'type', windowId, text: address.href },
           { op: 'key', windowId, keys: ['enter'] },
         ] }, call)
         return { note: result.note }

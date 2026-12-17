@@ -17,12 +17,17 @@ export interface LogEntry {
   data: unknown
 }
 
+export interface EventLogOptions {
+  /** Rewrites an entry's data before it reaches the file (never the in-memory entries). */
+  redact?: (type: string, data: unknown) => unknown
+}
+
 export class EventLog {
   private _seq = 0
   private readonly _entries: LogEntry[] = []
 
   /** With a path, entries are also appended to that file as they are written. */
-  constructor(private readonly _path?: string) {
+  constructor(private readonly _path?: string, private readonly _options: EventLogOptions = {}) {
     if (_path) mkdirSync(dirname(_path), { recursive: true })
   }
 
@@ -30,13 +35,27 @@ export class EventLog {
     this._seq += 1
     const entry: LogEntry = { seq: this._seq, t: at.t, v: at.v, type, data }
     this._entries.push(entry)
-    if (this._path) appendFileSync(this._path, `${JSON.stringify(entry)}\n`)
+    if (this._path) {
+      const stored = this._options.redact ? { ...entry, data: this._options.redact(type, data) } : entry
+      appendFileSync(this._path, `${JSON.stringify(stored)}\n`)
+    }
     return entry
   }
 
   entries(): readonly LogEntry[] {
     return this._entries
   }
+}
+
+/**
+ * Keeps what was typed into a high-risk step (a secret field, a send) out of
+ * the file: the step's text becomes dots, everything else stays.
+ */
+export function redactRiskyText(type: string, data: unknown): unknown {
+  if (type !== 'intent' || !data || typeof data !== 'object') return data
+  const step: unknown = Reflect.get(data, 'step')
+  if (Reflect.get(data, 'risk') !== 'high' || !step || typeof step !== 'object' || typeof Reflect.get(step, 'text') !== 'string') return data
+  return { ...data, step: { ...step, text: '•••' } }
 }
 
 export function readLog(path: string): LogEntry[] {

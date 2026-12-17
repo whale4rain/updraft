@@ -5,16 +5,22 @@ function setup() {
   let now = 0
   let acting = false
   let focused = false
+  let lastInput = Number.NEGATIVE_INFINITY
+  let moves = true
   const seen: string[] = []
   const watch = new HumanWatch({
     agentActing: () => acting,
+    agentLastInput: () => lastInput,
+    movesTakeOver: () => moves,
     bar: () => ({ x: 600, y: 900, width: 500, height: 80 }),
     barFocused: () => focused,
     onHuman: kind => seen.push(kind),
     now: () => now,
   })
-  return { watch, seen, set: (state: { now?: number; acting?: boolean; focused?: boolean }) => {
+  return { watch, seen, set: (state: { now?: number; acting?: boolean; focused?: boolean; lastInput?: number; moves?: boolean }) => {
     if (state.now !== undefined) now = state.now
+    if (state.lastInput !== undefined) lastInput = state.lastInput
+    if (state.moves !== undefined) moves = state.moves
     if (state.acting !== undefined) acting = state.acting
     if (state.focused !== undefined) focused = state.focused
   } }
@@ -52,5 +58,25 @@ describe('telling the person from the agent', () => {
     set({ focused: true })
     watch.input('keys', { x: 10, y: 10 })
     expect(seen).toEqual([])
+  })
+
+  it('ignores the agent\'s own events that arrive after a short call ended', () => {
+    const { watch, seen, set } = setup()
+    watch.pointer({ x: 10, y: 10 })
+    // A hover took 30 ms and ended before any poll saw it acting.
+    set({ now: 2_000, lastInput: 1_950 })
+    watch.pointer({ x: 500, y: 500 })
+    expect(seen).toEqual([])
+  })
+
+  it('lets the person move to the bar to press Go without taking over', () => {
+    const { watch, seen, set } = setup()
+    set({ moves: false })
+    watch.pointer({ x: 10, y: 10 })
+    watch.pointer({ x: 500, y: 700 })
+    expect(seen).toEqual([])
+    // A click elsewhere still counts.
+    watch.input('pointer', { x: 500, y: 700 })
+    expect(seen).toEqual(['pointer'])
   })
 })

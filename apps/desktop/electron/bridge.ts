@@ -19,6 +19,8 @@ export type SpeechMessage =
   | { id: string; type: 'error'; message: string }
 
 export interface UpdraftBridge {
+  /** The first state, once the runtime is ready. */
+  hello(): Promise<StateMessage>
   tell(text: string): void
   cancel(id?: string): void
   go(id: string, allowSite?: boolean): void
@@ -30,6 +32,8 @@ export interface UpdraftBridge {
   quit(): void
   /** Save a DeepSeek key; false when it is empty or cannot be stored safely. */
   setKey(key: string): Promise<boolean>
+  /** Show the key card again, to replace a wrong or revoked key. */
+  changeKey(): void
   transcribe(wav: Uint8Array): Promise<{ text?: string; error?: string }>
   /** Start saying `text`; its audio arrives on `onSpeech` under the returned id. */
   speak(text: string): Promise<string>
@@ -43,6 +47,7 @@ export interface UpdraftBridge {
 }
 
 export const CHANNELS = {
+  hello: 'updraft:hello',
   tell: 'updraft:tell',
   cancel: 'updraft:cancel',
   go: 'updraft:go',
@@ -52,6 +57,7 @@ export const CHANNELS = {
   hide: 'updraft:hide',
   quit: 'updraft:quit',
   setKey: 'updraft:set-key',
+  changeKey: 'updraft:change-key',
   transcribe: 'updraft:transcribe',
   speak: 'updraft:speak',
   stopSpeaking: 'updraft:stop-speaking',

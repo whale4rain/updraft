@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, describe as describeIntent, guard, holdMs, isSettled, parseStep, type Intent } from '../src/index.js'
+import { advance, describe as describeIntent, guard, holdMs, isSettled, parseStep, webAddress, type Intent } from '../src/index.js'
 
 const base: Intent = {
   id: 'i1', chunk: 1, step: { do: 'click', ref: 'e4' }, why: 'open', risk: 'low', basedOn: 3,
@@ -42,6 +42,14 @@ describe('guard', () => {
     expect(guard({ do: 'navigate', url: 'other.test' }, undefined, { ...context, allowedOrigins: new Set(['https://other.test']) }).risk).toBe('low')
   })
 
+  it('holds addresses that are not web pages, and shells', () => {
+    expect(guard({ do: 'navigate', url: 'file:///C:/Users/me/setup.exe' }, undefined, context)).toEqual({ risk: 'high', why: 'opens file:///C:/Users/me/setup.exe, which is not a web address' })
+    expect(guard({ do: 'open', app: 'PowerShell' }, undefined, context).risk).toBe('high')
+    expect(guard({ do: 'open', app: 'Notepad' }, undefined, context).risk).toBe('low')
+    expect(webAddress('hooks.example.com/x')?.href).toBe('https://hooks.example.com/x')
+    expect(webAddress('javascript:alert(1)')).toBeUndefined()
+  })
+
   it('lets the model raise the risk, never lower it', () => {
     expect(guard(base.step, base.target, context, 'high').risk).toBe('high')
   })
@@ -53,6 +61,9 @@ describe('steps', () => {
     expect(parseStep({ do: 'click' })).toBeUndefined()
     expect(parseStep({ do: 'wait', ms: 99_999 })).toEqual({ do: 'wait', ms: 10_000 })
     expect(parseStep({ do: 'fly' })).toBeUndefined()
+    expect(parseStep({ do: 'open', app: 'Notepad' })).toEqual({ do: 'open', app: 'Notepad' })
+    expect(parseStep({ do: 'open', app: 'C:\\Windows\\System32\\cmd.exe' })).toBeUndefined()
+    expect(parseStep({ do: 'open', app: '/bin/sh' })).toBeUndefined()
   })
 
   it('names steps in words and holds only pointer steps', () => {

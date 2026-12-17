@@ -18,8 +18,17 @@ export interface Rect {
 }
 
 export interface HumanWatchOptions {
-  /** Whether the agent holds the input lease now. */
+  /** Whether a driver call is sending input now. */
   agentActing: () => boolean
+  /** When the agent's last driver call ended (ms, same clock as `now`); its events may still be arriving. */
+  agentLastInput?: () => number
+  /**
+   * Whether a pointer move alone means the person took over. Without a global
+   * hook it must (moves are all there is); with one, only clicks, keys and
+   * wheels do, and never while a step waits for the person's Go (they are on
+   * their way to the bar).
+   */
+  movesTakeOver?: () => boolean
   /** Where Updraft's own bar is; input there is talking to Updraft, not using the screen. */
   bar: () => Rect | undefined
   /** Keys typed while the bar has focus are a message to Updraft. */
@@ -48,11 +57,13 @@ export class HumanWatch {
 
   private _agentRecently(): boolean {
     const now = this._now()
+    const grace = this._options.graceMs ?? 400
     if (this._options.agentActing()) {
-      this._agentUntil = now + (this._options.graceMs ?? 400)
+      this._agentUntil = now + grace
       return true
     }
-    return now < this._agentUntil
+    const last = this._options.agentLastInput?.()
+    return now < this._agentUntil || (last !== undefined && now - last < grace)
   }
 
   /** Feed the pointer position (polled); a real move by the person counts. */
@@ -61,6 +72,7 @@ export class HumanWatch {
     this._last = point
     if (!last) return
     if (Math.hypot(point.x - last.x, point.y - last.y) < (this._options.minMove ?? 3)) return
+    if (this._options.movesTakeOver && !this._options.movesTakeOver()) return
     if (this._agentRecently() || inside(point, this._options.bar())) return
     this._options.onHuman('pointer')
   }

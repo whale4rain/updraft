@@ -1,13 +1,12 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { homedir } from 'node:os'
 import type { CompleteOptions, LLMAdapter } from '@tnega/agent'
 import { computerCua } from '@tnega/computer-cua'
 import { Context } from '@tnega/core'
 import { SpeechError } from '@tnega/speech'
 import { speechDeepSeek } from '@tnega/speech-deepseek'
 import { computerDriver } from '@updraft/computer-driver'
-import { EventLog } from '@updraft/log'
+import { EventLog, redactRiskyText } from '@updraft/log'
 import { Updraft } from '@updraft/loop'
 import { deepseek } from '@updraft/model'
 import { Watcher, type Frame, type FrameSource } from '@updraft/stream'
@@ -25,19 +24,29 @@ export interface RuntimeOptions {
   ownPids: () => ReadonlySet<number>
   openUrl: (url: string) => Promise<void>
   platform: NodeJS.Platform
+  /** Where each session's log goes, one file per start. */
+  logDir: string
+}
+
+export interface InputHook {
+  /** Whether a global hook for keys, clicks and wheels is running. */
+  live: boolean
+  stop(): void
 }
 
 export interface Runtime {
   agent: Updraft
   /** A driver call is sending input right now; only then is input on the screen the agent's. */
   sendingInput(): boolean
+  /** When the last driver call ended (ms since epoch). */
+  lastInputAt(): number
   frame(jpeg: Uint8Array, width: number, height: number): void
   transcribe(wav: Uint8Array): Promise<{ text?: string; error?: string }>
   speak(text: string, send: (message: SpeechMessage) => void): Promise<string>
   stopSpeaking(): void
   voices(): Promise<readonly string[]>
-  /** A global input hook for keys, clicks and wheels, when the OS allows one; returns how to stop it. */
-  inputHook(onInput: (kind: 'pointer' | 'keys' | 'wheel') => void): Promise<() => void>
+  /** A global input hook for keys, clicks and wheels, when the OS allows one. */
+  inputHook(onInput: (kind: 'pointer' | 'keys' | 'wheel') => void): Promise<InputHook>
   close(): Promise<void>
 }
 
@@ -100,6 +109,7 @@ export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts 
     primary: options.platform === 'darwin' ? 'cmd' : 'ctrl',
   })
   let inFlight = 0
+  let lastInput = 0
   const agent = new Updraft({
     llm: parts.llm ?? keyedModel(options.apiKey),
     driver: {
@@ -110,13 +120,15 @@ export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts 
           return await driver.act(step, signal)
         } finally {
           inFlight -= 1
+          lastInput = Date.now()
         }
       },
     },
     watcher,
     surface: 'desktop',
     reasoningEffort: 'low',
-    log: new EventLog(join(homedir(), '.updraft', 'log.jsonl')),
+    // One file per session; what was typed into a high-risk step never reaches it.
+    log: new EventLog(join(options.logDir, `${new Date().toISOString().replace(/[:.]/gu, '-')}.jsonl`), { redact: redactRiskyText }),
   })
 
   let speaking: AbortController | undefined
@@ -125,6 +137,7 @@ export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts 
   return {
     agent,
     sendingInput: () => inFlight > 0,
+    lastInputAt: () => lastInput,
     frame(jpeg, width, height) {
       if (!width || !height || !jpeg.byteLength) return
       const frame = { data: Buffer.from(jpeg).toString('base64'), width, height }
@@ -165,22 +178,24 @@ export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts 
       return (await ctx.speech.status()).voices
     },
     async inputHook(onInput) {
-      // Optional: a prebuilt native hook. Without it, pointer moves are still seen by polling.
+      // A prebuilt native hook (uiohook-napi). Where it cannot load, pointer moves are still seen by polling.
+      const none: InputHook = { live: false, stop: () => {} }
       try {
         const hook: unknown = createRequire(import.meta.url)('uiohook-napi')
         const io = hook && typeof hook === 'object' ? Reflect.get(hook, 'uIOhook') : undefined
-        if (!io || typeof io !== 'object') return () => {}
+        if (!io || typeof io !== 'object') return none
         const on = Reflect.get(io, 'on')
         const start = Reflect.get(io, 'start')
         const stop = Reflect.get(io, 'stop')
-        if (typeof on !== 'function' || typeof start !== 'function' || typeof stop !== 'function') return () => {}
+        if (typeof on !== 'function' || typeof start !== 'function' || typeof stop !== 'function') return none
         on.call(io, 'keydown', () => onInput('keys'))
         on.call(io, 'mousedown', () => onInput('pointer'))
         on.call(io, 'wheel', () => onInput('wheel'))
         start.call(io)
-        return () => { stop.call(io) }
-      } catch {
-        return () => {}
+        return { live: true, stop: () => { stop.call(io) } }
+      } catch (error) {
+        console.warn(`Updraft: no global input hook (${error instanceof Error ? error.message : String(error)}); only pointer moves pause the agent`)
+        return none
       }
     },
     async close() {

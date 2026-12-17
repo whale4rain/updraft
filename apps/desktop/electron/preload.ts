@@ -10,6 +10,7 @@ import { CHANNELS, type SpeechMessage, type StateMessage, type UpdraftBridge } f
 const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.slice(0, max) : '')
 
 const bridge: UpdraftBridge = {
+  hello: () => ipcRenderer.invoke(CHANNELS.hello),
   tell: value => ipcRenderer.send(CHANNELS.tell, text(value, 8_000)),
   cancel: id => ipcRenderer.send(CHANNELS.cancel, typeof id === 'string' ? id : undefined),
   go: (id, allowSite) => ipcRenderer.send(CHANNELS.go, text(id, 100), allowSite === true),
@@ -19,6 +20,7 @@ const bridge: UpdraftBridge = {
   hide: () => ipcRenderer.send(CHANNELS.hide),
   quit: () => ipcRenderer.send(CHANNELS.quit),
   setKey: key => ipcRenderer.invoke(CHANNELS.setKey, text(key, 400)),
+  changeKey: () => ipcRenderer.send(CHANNELS.changeKey),
   transcribe: wav => ipcRenderer.invoke(CHANNELS.transcribe, wav instanceof Uint8Array ? wav : new Uint8Array()),
   speak: value => ipcRenderer.invoke(CHANNELS.speak, text(value, 4_000)),
   stopSpeaking: () => ipcRenderer.send(CHANNELS.stopSpeaking),

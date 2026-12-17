@@ -44,5 +44,8 @@
     "vite": "^7.0.0",
     "vitest": "^4.1.11",
     "playwright-core": "1.63.0"
+  },
+  "optionalDependencies": {
+    "uiohook-napi": "1.5.5"
   }
 }

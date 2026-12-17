@@ -85,13 +85,26 @@ export interface GuardVerdict {
   why?: string
 }
 
-function originOf(url: string): string | undefined {
+/**
+ * The address a navigate step opens: `https://` added when the model left the
+ * scheme out, and only http(s); anything else (file:, a custom scheme) is
+ * undefined and never opened.
+ */
+export function webAddress(url: string): URL | undefined {
   try {
-    return new URL(/^[a-z]+:/iu.test(url) ? url : `https://${url}`).origin
+    const parsed = new URL(/^[a-z][a-z0-9+.-]*:/iu.test(url) ? url : `https://${url}`)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed : undefined
   } catch {
     return undefined
   }
 }
+
+function originOf(url: string): string | undefined {
+  return webAddress(url)?.origin
+}
+
+/** Shells and terminals: starting one is never routine. */
+const SHELLS = /^(cmd|command prompt|powershell|pwsh|terminal|iterm2?|bash|zsh|sh|wt|windows terminal|regedit|registry editor)(\.exe)?$/iu
 
 /**
  * Local rules, no model call: a step is high risk when its target's words
@@ -103,9 +116,11 @@ export function guard(step: IntentStep, target: TargetRead | undefined, context:
   const label = target?.label ?? ''
   if (step.do === 'navigate') {
     const origin = originOf(step.url)
-    const known = origin !== undefined && (origin === context.origin || context.allowedOrigins.has(origin))
-    if (!known) return { risk: 'high', why: `opens a new site (${origin ?? step.url})` }
+    if (origin === undefined) return { risk: 'high', why: `opens ${step.url}, which is not a web address` }
+    const known = origin === context.origin || context.allowedOrigins.has(origin)
+    if (!known) return { risk: 'high', why: `opens a new site (${origin})` }
   }
+  if (step.do === 'open' && SHELLS.test(step.app.trim())) return { risk: 'high', why: `starts ${step.app}, which can run anything` }
   if ((step.do === 'click' || step.do === 'press') && RISKY_WORDS.test(label)) {
     return { risk: 'high', why: `"${label}" may send, pay or delete` }
   }
@@ -177,7 +192,8 @@ export function parseStep(value: unknown): IntentStep | undefined {
     case 'back': return { do: 'back' }
     case 'open': {
       const app = get('app')
-      return typeof app === 'string' && app.trim().length > 0 && app.length <= 80 ? { do: 'open', app: app.trim() } : undefined
+      // An app's name, never a path: a path could start any program on the disk.
+      return typeof app === 'string' && app.trim().length > 0 && app.length <= 80 && !/[\\/]/u.test(app) ? { do: 'open', app: app.trim() } : undefined
     }
     case 'wait': {
       const ms = Number(get('ms') ?? 1_000)

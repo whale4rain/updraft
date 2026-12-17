@@ -20,6 +20,7 @@ const MAP = { display: { x: 0, y: 0, width: 1920, height: 1080 }, toPoints: (val
 class FakeComputer extends ComputerService {
   performed: ComputerAction[] = []
   reads: Array<ComputerTreeOptions | undefined> = []
+  markdown = MARKDOWN
   async windows(): Promise<ComputerWindow[]> {
     return [OWN, WINDOW]
   }
@@ -31,7 +32,7 @@ class FakeComputer extends ComputerService {
   }
   override async tree(windowId: number, options?: ComputerTreeOptions): Promise<ComputerTree> {
     this.reads.push(options)
-    return { windowId, app: 'chrome.exe', title: 'Team', snapshotId: 's9', markdown: MARKDOWN, total: 4, returned: 4, truncated: false }
+    return { windowId, app: 'chrome.exe', title: 'Team', snapshotId: 's9', markdown: this.markdown, total: 4, returned: 4, truncated: false }
   }
   protected async runAction(action: ComputerAction): Promise<ComputerActionResult> {
     this.performed.push(action)
@@ -90,9 +91,24 @@ describe('computer driver', () => {
     const computer = new FakeComputer(new Context())
     const opened: string[] = []
     const driver = computerDriver({ computer, map: () => MAP, openUrl: async url => { opened.push(url) } })
-    await driver.act({ do: 'navigate', url: 'https://example.test' })
-    expect(opened).toEqual(['https://example.test'])
+    await driver.act({ do: 'navigate', url: 'example.test/a' })
+    expect(opened).toEqual(['https://example.test/a'])
+    // Never a file or another app's scheme, even after a Go.
+    await expect(driver.act({ do: 'navigate', url: 'file:///C:/setup.exe' })).rejects.toThrow('not a web address')
+    expect(opened).toHaveLength(1)
     expect(computer.performed).toEqual([])
+  })
+
+  it('types into a document at the caret instead of replacing it all', async () => {
+    const computer = new FakeComputer(new Context())
+    computer.markdown = '- [4] Document "notes.txt" @0,40 1000x600\n'
+    const driver = computerDriver({ computer, map: () => MAP, ownPids: () => new Set([99]) })
+    await driver.tree()
+    await driver.act({ do: 'type', ref: 'e4', text: 'call Ana' })
+    expect(computer.performed[0]).toEqual({ op: 'steps', windowId: 7, steps: [
+      { op: 'click', windowId: 7, element: 's9:4' },
+      { op: 'type', windowId: 7, text: 'call Ana' },
+    ] })
   })
 
   it('names Windows and macOS roles the way the page view does', () => {

@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useLayoutEffect, useReducer, useRef, useState, t
 import { createRoot } from 'react-dom/client'
 import { describe } from '@updraft/intent'
 import { spokenLine, voiceCommand } from '@updraft/voice'
+import type { StateMessage } from '../electron/bridge.js'
 import { activeIntent, initialView, reduce, stateWord, statusWords, upcoming, type View } from './state.js'
 import { VoiceMode, type VoicePhase } from './voice.js'
 import './bar.css'
@@ -58,13 +59,15 @@ function Bar() {
     voice.current = mode
     // A mirror of the view that is current the moment a message arrives, before React renders.
     let mirror = initialView
-    const off = window.updraft.onState(message => {
+    const take = (message: StateMessage) => {
       dispatch(message)
       mirror = reduce(mirror, message)
       if (message.type !== 'loop' || !mode.on) return
       const line = spokenLine(message.event, activeIntent(mirror))
       if (line) void mode.say(line)
-    })
+    }
+    const off = window.updraft.onState(take)
+    void window.updraft.hello().then(take)
     return () => {
       off()
       void mode.stop()
@@ -127,6 +130,7 @@ function Bar() {
           <label className="visually-hidden" htmlFor="key">DeepSeek key</label>
           <input id="key" className="field" type="password" value={key} onChange={event => setKey(event.target.value)} placeholder="sk-…" autoComplete="off" />
           <button type="submit" className="button button-go" disabled={!key.trim()}>Save</button>
+          {view.status === 'error' && <button type="button" className="button" onClick={() => dispatch({ type: 'key', needsKey: false })}>Not now</button>}
         </div>
         {keyProblem && <p className="card-why">{keyProblem}</p>}
       </form>
@@ -166,7 +170,12 @@ function Bar() {
       </section>
     )
   } else if (view.status === 'error') {
-    card = <section className="card card-needs-you" aria-live="polite"><p className="card-line"><span className="dot dot-you" aria-hidden="true" />{statusWords(view)}</p></section>
+    card = (
+      <section className="card card-needs-you" aria-live="polite">
+        <p className="card-line"><span className="dot dot-you" aria-hidden="true" />{statusWords(view)}</p>
+        <div className="card-row card-actions"><button type="button" className="button" onClick={() => window.updraft.changeKey()}>Change DeepSeek key</button></div>
+      </section>
+    )
   }
 
   const listening = phase !== 'off'

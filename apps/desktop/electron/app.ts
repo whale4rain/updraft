@@ -32,7 +32,6 @@ let bar: BrowserWindow | undefined
 let capture: BrowserWindow | undefined
 let runtime: Runtime | undefined
 let display: Display | undefined
-let hello: StateMessage | undefined
 
 function secure(): Electron.WebPreferences {
   return { preload, contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false }
@@ -149,72 +148,33 @@ export async function startApp(createRuntime: (options: RuntimeOptions) => Promi
   })
   session.defaultSession.setPermissionCheckHandler((contents, permission) => permission === 'media' && contents === bar?.webContents)
 
-  overlay = createOverlay(primary)
-  bar = createBar(primary)
-  capture = createCapture()
-
+  // The pages may load before the runtime is ready: every handler is in place first, and
+  // each page asks for its first state (`hello`) once it is listening.
+  let resolveReady: (value: Runtime) => void = () => {}
+  const ready = new Promise<Runtime>(resolve => { resolveReady = resolve })
   let status = 'idle'
   let lease: LeaseOwner = 'none'
-  runtime = await createRuntime({
-    apiKey: () => readKey(),
-    display: () => primary,
-    ownPids: () => new Set([process.pid, ...app.getAppMetrics().map(metric => metric.pid)]),
-    openUrl: url => shell.openExternal(url),
-    platform: process.platform,
-  })
-  const agent = runtime.agent
-  agent.on(event => {
-    if (event.type === 'status') {
-      status = event.status
-      syncShortcuts(status, lease)
+  const greet = async (): Promise<StateMessage> => {
+    const current = await ready
+    return {
+      type: 'hello',
+      status: current.agent.status,
+      intents: current.agent.intents(),
+      lease: current.agent.lease.owner,
+      needsKey: !(await readKey()),
+      voices: await current.voices(),
     }
-    send({ type: 'loop', event })
-  })
-  agent.lease.subscribe(owner => {
-    lease = owner
-    syncShortcuts(status, lease)
-    send({ type: 'lease', owner })
-  })
-
-  const human = new HumanWatch({
-    // Not the whole lease: while a step only waits as Ready, the person's input must still win.
-    agentActing: () => runtime?.sendingInput() ?? false,
-    bar: () => (bar && !bar.isDestroyed() ? bar.getBounds() : undefined),
-    barFocused: () => !!bar && !bar.isDestroyed() && bar.isFocused(),
-    onHuman: kind => {
-      if (!['idle', 'done', 'error'].includes(status)) agent.humanInput(kind)
-    },
-  })
-  const poll = setInterval(() => human.pointer(screen.getCursorScreenPoint()), 60)
-  const stopHook = await runtime.inputHook(kind => human.input(kind, screen.getCursorScreenPoint()))
-  app.on('will-quit', () => {
-    clearInterval(poll)
-    stopHook()
-  })
-
-  const greet = async (): Promise<StateMessage> => ({
-    type: 'hello',
-    status: agent.status,
-    intents: agent.intents(),
-    lease: agent.lease.owner,
-    needsKey: !(await readKey()),
-    voices: await runtime?.voices() ?? [],
-  })
-  for (const window of [overlay, bar]) {
-    window.webContents.on('did-finish-load', () => {
-      void greet().then(message => {
-        hello = message
-        window.webContents.send(CHANNELS.state, hello)
-        sendBar()
-      })
-    })
   }
-
-  ipcMain.on(CHANNELS.tell, (_event, text: string) => { if (text.trim()) agent.tell(text.trim()) })
-  ipcMain.on(CHANNELS.cancel, (_event, id: string | undefined) => agent.cancel(id))
-  ipcMain.on(CHANNELS.go, (_event, id: string, allowSite: boolean) => agent.go(id, { allowSite }))
-  ipcMain.on(CHANNELS.resume, () => agent.resume())
-  ipcMain.on(CHANNELS.stop, () => agent.stop())
+  ipcMain.handle(CHANNELS.hello, async () => {
+    const message = await greet()
+    setTimeout(sendBar, 0)
+    return message
+  })
+  ipcMain.on(CHANNELS.tell, (_event, text: string) => { if (text.trim()) runtime?.agent.tell(text.trim()) })
+  ipcMain.on(CHANNELS.cancel, (_event, id: string | undefined) => runtime?.agent.cancel(id))
+  ipcMain.on(CHANNELS.go, (_event, id: string, allowSite: boolean) => runtime?.agent.go(id, { allowSite }))
+  ipcMain.on(CHANNELS.resume, () => runtime?.agent.resume())
+  ipcMain.on(CHANNELS.stop, () => runtime?.agent.stop())
   ipcMain.on(CHANNELS.hide, () => bar?.minimize())
   ipcMain.on(CHANNELS.quit, () => app.quit())
   ipcMain.on(CHANNELS.barSize, (_event, width: number, height: number) => {
@@ -232,10 +192,11 @@ export async function startApp(createRuntime: (options: RuntimeOptions) => Promi
     if (saved) send({ type: 'key', needsKey: false })
     return saved
   })
-  ipcMain.handle(CHANNELS.transcribe, (_event, wav: Uint8Array) => runtime?.transcribe(wav) ?? { error: 'not ready' })
-  ipcMain.handle(CHANNELS.speak, (event, text: string) => runtime?.speak(text, message => {
+  ipcMain.on(CHANNELS.changeKey, () => send({ type: 'key', needsKey: true }))
+  ipcMain.handle(CHANNELS.transcribe, async (_event, wav: Uint8Array) => (await ready).transcribe(wav))
+  ipcMain.handle(CHANNELS.speak, async (event, text: string) => (await ready).speak(text, message => {
     if (!event.sender.isDestroyed()) event.sender.send(CHANNELS.speech, message)
-  }) ?? '')
+  }))
   ipcMain.on(CHANNELS.stopSpeaking, () => runtime?.stopSpeaking())
   ipcMain.on(CHANNELS.frame, (event, jpeg: Uint8Array, width: number, height: number) => {
     if (event.sender === capture?.webContents) runtime?.frame(jpeg, width, height)
@@ -243,6 +204,55 @@ export async function startApp(createRuntime: (options: RuntimeOptions) => Promi
   ipcMain.on(CHANNELS.captureFailed, (event, message: string) => {
     if (event.sender === capture?.webContents) send({ type: 'loop', event: { type: 'status', status: 'error', note: `cannot see the screen: ${message}` } })
   })
+
+  overlay = createOverlay(primary)
+  bar = createBar(primary)
+  capture = createCapture()
+
+  runtime = await createRuntime({
+    apiKey: () => readKey(),
+    display: () => primary,
+    ownPids: () => new Set([process.pid, ...app.getAppMetrics().map(metric => metric.pid)]),
+    openUrl: url => shell.openExternal(url),
+    platform: process.platform,
+    logDir: join(app.getPath('userData'), 'sessions'),
+  })
+  const current = runtime
+  const agent = current.agent
+  agent.on(event => {
+    if (event.type === 'status') {
+      status = event.status
+      syncShortcuts(status, lease)
+    }
+    send({ type: 'loop', event })
+  })
+  agent.lease.subscribe(owner => {
+    lease = owner
+    syncShortcuts(status, lease)
+    send({ type: 'lease', owner })
+  })
+
+  let hookLive = false
+  const human = new HumanWatch({
+    // Not the whole lease: while a step only waits as Ready, the person's input must still win.
+    agentActing: () => current.sendingInput(),
+    agentLastInput: () => current.lastInputAt(),
+    // With the hook, clicks and keys say who has the computer; a move to the bar to press Go is not taking over.
+    movesTakeOver: () => !hookLive && status !== 'waiting-go' && status !== 'asking',
+    bar: () => (bar && !bar.isDestroyed() ? bar.getBounds() : undefined),
+    barFocused: () => !!bar && !bar.isDestroyed() && bar.isFocused(),
+    onHuman: kind => {
+      if (!['idle', 'done', 'error'].includes(status)) agent.humanInput(kind)
+    },
+  })
+  const poll = setInterval(() => human.pointer(screen.getCursorScreenPoint()), 60)
+  const hook = await current.inputHook(kind => human.input(kind, screen.getCursorScreenPoint()))
+  hookLive = hook.live
+  app.on('will-quit', () => {
+    clearInterval(poll)
+    hook.stop()
+  })
+  resolveReady(current)
 
   globalShortcut.register('CommandOrControl+Shift+Space', () => {
     if (!bar || bar.isDestroyed()) return

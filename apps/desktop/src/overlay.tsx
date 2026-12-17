@@ -12,7 +12,11 @@ import './overlay.css'
  */
 function Overlay() {
   const [view, dispatch] = useReducer(reduce, initialView)
-  useEffect(() => window.updraft.onState(dispatch), [])
+  useEffect(() => {
+    const off = window.updraft.onState(dispatch)
+    void window.updraft.hello().then(dispatch)
+    return off
+  }, [])
 
   const active = activeIntent(view)
   const working = ['thinking', 'acting', 'waiting-go', 'compacting'].includes(view.status)
