@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "task": "On http://127.0.0.1:33045/orders find the order placed by Grace Hopper (exact spelling) and report its order number and total.",
+  "startedAt": "2026-12-17T11:39:02.095Z",
+  "outcome": "done",
+  "totalMs": 2395,
+  "agentMs": 2395,
+  "personMs": 0,
+  "firstActionMs": 1377,
+  "answer": "Order #1137, placed by Grace Hopper (exact spelling), total $48.81. (All other Grace entries are spelled \"Grace Hooper\".)",
+  "phases": {
+    "see": {
+      "count": 2,
+      "totalMs": 265,
+      "p50": 193,
+      "p90": 193,
+      "max": 193
+    },
+    "think": {
+      "count": 2,
+      "totalMs": 2100,
+      "p50": 1183,
+      "p90": 1183,
+      "max": 1183
+    },
+    "act": {
+      "count": 1,
+      "totalMs": 29,
+      "p50": 29,
+      "p90": 29,
+      "max": 29
+    }
+  },
+  "model": {
+    "calls": 2,
+    "promptTokens": 6694,
+    "cachedTokens": 2560,
+    "completionTokens": 173,
+    "ms": {
+      "count": 2,
+      "totalMs": 2100,
+      "p50": 1183,
+      "p90": 1183,
+      "max": 1183
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open http://127.0.0.1:33045/orders",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 29
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 1,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "shop-orders",
+    "surface": "browser"
+  }
+}

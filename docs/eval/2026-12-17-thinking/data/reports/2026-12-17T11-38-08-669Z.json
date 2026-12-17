@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "task": "On http://127.0.0.1:40009/orders find the order placed by Grace Hopper (exact spelling) and report its order number and total.",
+  "startedAt": "2026-12-17T11:38:08.669Z",
+  "outcome": "done",
+  "totalMs": 7069,
+  "agentMs": 7069,
+  "personMs": 0,
+  "firstActionMs": 1537,
+  "answer": "Done — the only order placed by Grace Hopper (exact spelling; others are \"Grace Hooper\") is **#1137**, total **$48.81**.",
+  "phases": {
+    "see": {
+      "count": 5,
+      "totalMs": 814,
+      "p50": 171,
+      "p90": 269,
+      "max": 269
+    },
+    "think": {
+      "count": 5,
+      "totalMs": 6203,
+      "p50": 1258,
+      "p90": 1759,
+      "max": 1759
+    },
+    "act": {
+      "count": 3,
+      "totalMs": 50,
+      "p50": 6,
+      "p90": 44,
+      "max": 44
+    }
+  },
+  "model": {
+    "calls": 5,
+    "promptTokens": 23729,
+    "cachedTokens": 18176,
+    "completionTokens": 311,
+    "ms": {
+      "count": 5,
+      "totalMs": 6203,
+      "p50": 1258,
+      "p90": 1759,
+      "max": 1759
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open http://127.0.0.1:40009/orders",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 45
+    },
+    {
+      "id": "i2",
+      "do": "scroll",
+      "what": "Scroll down",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 0,
+      "ranMs": 6
+    },
+    {
+      "id": "i3",
+      "do": "click",
+      "what": "Click e1137",
+      "risk": "low",
+      "state": "stale",
+      "note": "ref e1137 is not on the screen"
+    },
+    {
+      "id": "i4",
+      "do": "look",
+      "what": "Look closer at part of the screen",
+      "risk": "low",
+      "state": "done",
+      "note": "the next moment carries a picture",
+      "waitedMs": 0,
+      "ranMs": 0
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 3,
+    "cancelled": 0,
+    "stale": 1,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "shop-orders",
+    "surface": "browser"
+  }
+}

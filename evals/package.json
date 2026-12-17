@@ -1,0 +1,16 @@
+{
+  "name": "@updraft/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tnega/browser-playwright": "workspace:*",
+    "@tnega/core": "workspace:*",
+    "@tnega/tool-browser": "workspace:*",
+    "@tnega/tools": "workspace:*",
+    "@updraft/browser-driver": "workspace:*",
+    "@updraft/model": "workspace:*",
+    "@updraft/report": "workspace:*",
+    "@updraft/stream": "workspace:*"
+  }
+}

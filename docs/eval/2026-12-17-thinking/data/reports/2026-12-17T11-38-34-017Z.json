@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "task": "Start at https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements, open the page for the <details> element from that list, and report which boolean attribute makes its contents visible.",
+  "startedAt": "2026-12-17T11:38:34.017Z",
+  "outcome": "done",
+  "totalMs": 8572,
+  "agentMs": 8572,
+  "personMs": 0,
+  "firstActionMs": 1059,
+  "answer": "The boolean attribute is `open`. Per MDN's <details> page: \"This Boolean attribute indicates whether the details — that is, the contents of the <details> element — are currently visible. The details are shown when this attribute exists, or hidden when this attribute is absent.\" Note that since it's Boolean, even open=\"false\" makes the content visible; the attribute must be removed entirely to hide it.",
+  "phases": {
+    "see": {
+      "count": 5,
+      "totalMs": 2079,
+      "p50": 234,
+      "p90": 822,
+      "max": 822
+    },
+    "think": {
+      "count": 5,
+      "totalMs": 4694,
+      "p50": 853,
+      "p90": 1308,
+      "max": 1308
+    },
+    "act": {
+      "count": 4,
+      "totalMs": 1328,
+      "p50": 360,
+      "p90": 468,
+      "max": 468
+    },
+    "hold": {
+      "count": 2,
+      "totalMs": 139,
+      "p50": 125,
+      "p90": 125,
+      "max": 125
+    }
+  },
+  "model": {
+    "calls": 5,
+    "promptTokens": 18760,
+    "cachedTokens": 13184,
+    "completionTokens": 450,
+    "ms": {
+      "count": 5,
+      "totalMs": 4694,
+      "p50": 853,
+      "p90": 1308,
+      "max": 1308
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 360
+    },
+    {
+      "id": "i2",
+      "do": "type",
+      "what": "Type \"details\" in \"Filter sidebar\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 116,
+      "ranMs": 170
+    },
+    {
+      "id": "i3",
+      "do": "click",
+      "what": "Click \"< >\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 101,
+      "ranMs": 468
+    },
+    {
+      "id": "i4",
+      "do": "click",
+      "what": "Click \"Attributes\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 254,
+      "ranMs": 330
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 4,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "mdn-details",
+    "surface": "browser"
+  }
+}

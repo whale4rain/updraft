@@ -1,0 +1,33 @@
+/*
+ * Updraft's colours: ice and ink, light and dark together. Pink is the
+ * agent's alone: its cursor, its target, and what needs the person.
+ */
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#ffffff, #0c2834);
+  --surface-2: light-dark(#eef7fa, #11394a);
+  --ink: light-dark(#06222e, #e6f4f8);
+  --soft: light-dark(#3a5866, #a2c4cf);
+  --shadow: 0 10px 30px rgba(6, 34, 46, 0.28), 0 1px 3px rgba(6, 34, 46, 0.2);
+  --agent: #ff2e7e;
+  --agent-ink: light-dark(#b80f52, #ff8fbb);
+  --agent-wash: rgba(255, 46, 126, 0.18);
+  --on-agent: #ffffff;
+  --font: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --text-sm: 12.5px;
+  --text-md: 14px;
+  --control: 34px;
+  --fast: 140ms;
+  font: var(--text-md)/1.45 var(--font);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body, #root { margin: 0; background: transparent; }
+body { color: var(--ink); overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--agent-ink); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

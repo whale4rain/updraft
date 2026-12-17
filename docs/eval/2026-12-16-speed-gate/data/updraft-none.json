@@ -1,0 +1,311 @@
+[
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 7,
+  "secs": 8.791,
+  "hit": 36352,
+  "miss": 7771,
+  "out": 654,
+  "modelMs": 5631,
+  "intents": {
+   "done": 10,
+   "stale": 1
+  },
+  "answer": "Order placed: 2× Blue Mug + 1× Desk Lamp, Express shipping, as Ada Lovelace (ada@example.com). Order code: **ORD-4474-ADA** (total $44.74).",
+  "ok": true,
+  "costUsd": 0.001667
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 8,
+  "secs": 10.1,
+  "hit": 27904,
+  "miss": 3953,
+  "out": 1038,
+  "modelMs": 7982,
+  "intents": {
+   "done": 6,
+   "stale": 1
+  },
+  "answer": "Turned on Weekly digest and set the time zone to America/Halifax, then saved. Confirmation message: \"Settings saved\" — \"Saved 2 values.\"",
+  "ok": true,
+  "costUsd": 0.001299
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 3,
+  "secs": 4.452,
+  "hit": 7040,
+  "miss": 4104,
+  "out": 570,
+  "modelMs": 3709,
+  "intents": {
+   "done": 2
+  },
+  "answer": "The order placed by Grace Hopper (exact spelling; the many \"Grace Hooper\" entries are a different spelling) is order #1137, with a total of $48.81.",
+  "ok": true,
+  "costUsd": 0.000979
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 4,
+  "secs": 7.379,
+  "hit": 7552,
+  "miss": 3437,
+  "out": 265,
+  "modelMs": 3514,
+  "intents": {
+   "done": 3
+  },
+  "answer": "The article's infobox lists the abbreviation as **Cb.** (the article text also says \"Cumulonimbus is abbreviated as Cb.\").",
+  "ok": true,
+  "costUsd": 0.000697
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 4,
+  "secs": 6.711,
+  "hit": 7936,
+  "miss": 2441,
+  "out": 689,
+  "modelMs": 5003,
+  "intents": {
+   "done": 4
+  },
+  "answer": "According to the Python docs:\n\n> “If a segment is an absolute path (which on Windows requires both a drive and a root), then all previous segments are ignored a",
+  "ok": true,
+  "costUsd": 0.000803
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 6,
+  "secs": 12.798,
+  "hit": 17408,
+  "miss": 5071,
+  "out": 995,
+  "modelMs": 8143,
+  "intents": {
+   "done": 6
+  },
+  "answer": "The boolean attribute is **`open`**. When present on `<details>`, its contents are visible.",
+  "ok": true,
+  "costUsd": 0.00141
+ },
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 9,
+  "secs": 12.345,
+  "hit": 51584,
+  "miss": 8229,
+  "out": 1167,
+  "modelMs": 9070,
+  "intents": {
+   "done": 10
+  },
+  "answer": "Order placed successfully. Order code: **ORD-4474-ADA** — total charged: **$44.74**.",
+  "ok": true,
+  "costUsd": 0.002089
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 7,
+  "secs": 9.23,
+  "hit": 23552,
+  "miss": 3706,
+  "out": 918,
+  "modelMs": 7651,
+  "intents": {
+   "done": 5,
+   "stale": 1
+  },
+  "answer": "Saved. Confirmation: **“Settings saved. Saved 2 values.”**",
+  "ok": true,
+  "costUsd": 0.001177
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 2,
+  "secs": 2.313,
+  "hit": 2176,
+  "miss": 3857,
+  "out": 199,
+  "modelMs": 1844,
+  "intents": {
+   "done": 1
+  },
+  "answer": "Order #1137, placed by Grace Hopper, has a total of $48.81.",
+  "ok": true,
+  "costUsd": 0.000704
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 3,
+  "secs": 5.075,
+  "hit": 4864,
+  "miss": 3242,
+  "out": 273,
+  "modelMs": 3284,
+  "intents": {
+   "done": 2
+  },
+  "answer": "The abbreviation given in the infobox is **Cb.**",
+  "ok": true,
+  "costUsd": 0.000665
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 3,
+  "secs": 4.324,
+  "hit": 4736,
+  "miss": 2328,
+  "out": 383,
+  "modelMs": 3341,
+  "intents": {
+   "done": 2
+  },
+  "answer": "From the `os.path.join` docs (Python 3.15.3, docs.python.org/3/library/os.path.html):\n\n> \"If a segment is an absolute path (which on Windows requires both a dri",
+  "ok": true,
+  "costUsd": 0.000593
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 5,
+  "secs": 8.711,
+  "hit": 12672,
+  "miss": 4737,
+  "out": 559,
+  "modelMs": 5089,
+  "intents": {
+   "done": 4
+  },
+  "answer": "The boolean `open` attribute makes the `<details>` element’s contents visible. When absent, the contents are hidden.",
+  "ok": true,
+  "costUsd": 0.001084
+ },
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 7,
+  "secs": 10.692,
+  "hit": 37376,
+  "miss": 7886,
+  "out": 1097,
+  "modelMs": 7859,
+  "intents": {
+   "done": 10
+  },
+  "answer": "Order placed successfully. Order code: **ORD-4474-ADA**. Total charged: **$44.74**.",
+  "ok": true,
+  "costUsd": 0.001953
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 4,
+  "secs": 5.674,
+  "hit": 10112,
+  "miss": 3206,
+  "out": 531,
+  "modelMs": 4182,
+  "intents": {
+   "done": 4
+  },
+  "answer": "Saved successfully. Confirmation: **“Settings saved” — “Saved 2 values.”**",
+  "ok": true,
+  "costUsd": 0.00083
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 2,
+  "secs": 2.543,
+  "hit": 2176,
+  "miss": 3869,
+  "out": 224,
+  "modelMs": 2235,
+  "intents": {
+   "done": 1
+  },
+  "answer": "Order **#1137** placed by **Grace Hopper** has a total of **$48.81**.",
+  "ok": true,
+  "costUsd": 0.000721
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 5,
+  "secs": 10.307,
+  "hit": 13696,
+  "miss": 4671,
+  "out": 955,
+  "modelMs": 7460,
+  "intents": {
+   "done": 6
+  },
+  "answer": "The abbreviation is **Cb** (shown as “Cb.” in the infobox).",
+  "ok": true,
+  "costUsd": 0.001315
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 3,
+  "secs": 3.694,
+  "hit": 4736,
+  "miss": 2275,
+  "out": 328,
+  "modelMs": 2794,
+  "intents": {
+   "done": 2
+  },
+  "answer": "Found it in the docs for `os.path.join`:\n\n> \"If a segment is an absolute path (which on Windows requires both a drive and a root), then all previous segments ar",
+  "ok": true,
+  "costUsd": 0.000552
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 5,
+  "secs": 9.734,
+  "hit": 13184,
+  "miss": 4878,
+  "out": 658,
+  "modelMs": 5984,
+  "intents": {
+   "done": 4
+  },
+  "answer": "The boolean attribute is **`open`**. When present, the `<details>` contents are visible; removing it hides them.",
+  "ok": true,
+  "costUsd": 0.001166
+ }
+]

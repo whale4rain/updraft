@@ -1,0 +1,311 @@
+[
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 6,
+  "secs": 240.083,
+  "hit": 28288,
+  "miss": 7705,
+  "out": 912,
+  "modelMs": 6659,
+  "intents": {
+   "done": 9
+  },
+  "ok": false,
+  "costUsd": 0.001788
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 5,
+  "secs": 7.91,
+  "hit": 14720,
+  "miss": 3249,
+  "out": 791,
+  "modelMs": 6333,
+  "intents": {
+   "done": 4
+  },
+  "answer": "Done. After turning on \"Weekly digest\" and setting the time zone to America/Halifax (nothing else changed), saving showed the confirmation \"Settings saved\" / \"S",
+  "ok": true,
+  "costUsd": 0.001006
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 2,
+  "secs": 2.025,
+  "hit": 2048,
+  "miss": 3974,
+  "out": 196,
+  "modelMs": 1675,
+  "intents": {
+   "done": 1
+  },
+  "answer": "The order placed by Grace Hopper is #1137, with a total of $48.81.",
+  "ok": true,
+  "costUsd": 0.00072
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 4,
+  "secs": 7.253,
+  "hit": 7680,
+  "miss": 3385,
+  "out": 289,
+  "modelMs": 3642,
+  "intents": {
+   "done": 3,
+   "stale": 1
+  },
+  "answer": "The infobox lists **Abbreviation: Cb.** (the article also states \"Cumulonimbus is abbreviated as Cb.\").",
+  "ok": true,
+  "costUsd": 0.000704
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 3,
+  "secs": 3.922,
+  "hit": 4736,
+  "miss": 2312,
+  "out": 331,
+  "modelMs": 3060,
+  "intents": {
+   "done": 2
+  },
+  "answer": "From the os.path.join docs: \"If a segment is an absolute path (which on Windows requires both a drive and a root), then all previous segments are ignored and jo",
+  "ok": true,
+  "costUsd": 0.00056
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-none",
+  "rep": 0,
+  "steps": 5,
+  "secs": 8.365,
+  "hit": 12544,
+  "miss": 4483,
+  "out": 562,
+  "modelMs": 5290,
+  "intents": {
+   "done": 4
+  },
+  "answer": "The boolean attribute is `open`. When present, the `<details>` contents are visible; when absent, they are hidden.",
+  "ok": true,
+  "costUsd": 0.001047
+ },
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 7,
+  "secs": 10.233,
+  "hit": 37504,
+  "miss": 7759,
+  "out": 977,
+  "modelMs": 7329,
+  "intents": {
+   "done": 10,
+   "stale": 1,
+   "cancelled": 1
+  },
+  "answer": "Order placed successfully. Order code: **ORD-4474-ADA**. Total charged: **$44.74**.",
+  "ok": true,
+  "costUsd": 0.001863
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 4,
+  "secs": 6.797,
+  "hit": 10496,
+  "miss": 3193,
+  "out": 696,
+  "modelMs": 5137,
+  "intents": {
+   "done": 4
+  },
+  "answer": "Confirmation: “Settings saved” — “Saved 2 values.”",
+  "ok": true,
+  "costUsd": 0.000928
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 2,
+  "secs": 2.525,
+  "hit": 2176,
+  "miss": 3851,
+  "out": 233,
+  "modelMs": 2220,
+  "intents": {
+   "done": 1
+  },
+  "answer": "Order **#1137** placed by Grace Hopper, total **$48.81**.",
+  "ok": true,
+  "costUsd": 0.000724
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 3,
+  "secs": 4.404,
+  "hit": 4736,
+  "miss": 3175,
+  "out": 229,
+  "modelMs": 2941,
+  "intents": {
+   "done": 2
+  },
+  "answer": "The infobox gives the abbreviation **Cb.**",
+  "ok": true,
+  "costUsd": 0.000628
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 4,
+  "secs": 5.593,
+  "hit": 7680,
+  "miss": 2446,
+  "out": 571,
+  "modelMs": 4236,
+  "intents": {
+   "done": 4
+  },
+  "answer": "Found it in the `os.path.join` section of the Python docs:\n\n> \"If a segment is an absolute path (which on Windows requires both a drive and a root), then all pr",
+  "ok": true,
+  "costUsd": 0.000733
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-none",
+  "rep": 1,
+  "steps": 5,
+  "secs": 9.516,
+  "hit": 12544,
+  "miss": 4880,
+  "out": 479,
+  "modelMs": 4600,
+  "intents": {
+   "done": 4
+  },
+  "answer": "The boolean attribute is **`open`**. When present, it makes the `<details>` contents visible; when absent, they’re hidden.",
+  "ok": true,
+  "costUsd": 0.001057
+ },
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 6,
+  "secs": 240.07,
+  "hit": 28416,
+  "miss": 7598,
+  "out": 939,
+  "modelMs": 6694,
+  "intents": {
+   "done": 9,
+   "stale": 1,
+   "cancelled": 1
+  },
+  "ok": false,
+  "costUsd": 0.001788
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 5,
+  "secs": 6.1,
+  "hit": 14208,
+  "miss": 3236,
+  "out": 482,
+  "modelMs": 4582,
+  "intents": {
+   "done": 4
+  },
+  "answer": "Done: Weekly digest was turned on and the time zone set to America/Halifax; saving showed **\"Settings saved — Saved 2 values.\"**",
+  "ok": true,
+  "costUsd": 0.000817
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 2,
+  "secs": 2.054,
+  "hit": 2176,
+  "miss": 3852,
+  "out": 165,
+  "modelMs": 1751,
+  "intents": {
+   "done": 1
+  },
+  "answer": "Order **#1137** placed by Grace Hopper has a total of **$48.81**.",
+  "ok": true,
+  "costUsd": 0.000683
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 3,
+  "secs": 4.822,
+  "hit": 4864,
+  "miss": 3104,
+  "out": 311,
+  "modelMs": 3439,
+  "intents": {
+   "done": 2
+  },
+  "answer": "The infobox gives the abbreviation as **Cb.**",
+  "ok": true,
+  "costUsd": 0.000667
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 3,
+  "secs": 3.372,
+  "hit": 4736,
+  "miss": 2274,
+  "out": 305,
+  "modelMs": 2433,
+  "intents": {
+   "done": 2
+  },
+  "answer": "From the docs for `os.path.join`:\n\n> \"If a segment is an absolute path (which on Windows requires both a drive and a root), then all previous segments are ignor",
+  "ok": true,
+  "costUsd": 0.000538
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-none",
+  "rep": 2,
+  "steps": 5,
+  "secs": 10.277,
+  "hit": 12928,
+  "miss": 4887,
+  "out": 664,
+  "modelMs": 6078,
+  "intents": {
+   "done": 4
+  },
+  "answer": "The boolean attribute is `open`: when present, the <details> contents are visible; when absent (the default), they are hidden.",
+  "ok": true,
+  "costUsd": 0.00117
+ }
+]

@@ -1,0 +1,35 @@
+packages:
+  - packages/*
+  - apps/*
+  - evals
+  # tnega, pinned as a git submodule. Only the packages Updraft uses (and
+  # what they need) join this workspace, so installs stay small.
+  - tnega/packages/agent
+  - tnega/packages/browser/browser
+  - tnega/packages/browser/browser-playwright
+  - tnega/packages/browser/tool-browser
+  - tnega/packages/compaction
+  - tnega/packages/computer/computer
+  - tnega/packages/computer/computer-cua
+  - tnega/packages/core
+  - tnega/packages/fs/search-definition
+  - tnega/packages/llm
+  - tnega/packages/process/process
+  - tnega/packages/process/process-local
+  - tnega/packages/sandbox/fs-sandbox
+  - tnega/packages/sandbox/sandbox
+  - tnega/packages/session
+  - tnega/packages/tools
+  - tnega/packages/voice/speech
+  - tnega/packages/voice/speech-deepseek
+  - tnega/packages/voice/voice-client
+  - tnega/packages/web-kit
+
+onlyBuiltDependencies:
+  - electron
+  - esbuild
+  - uiohook-napi
+allowBuilds:
+  electron: true
+  esbuild: true
+  uiohook-napi: true

@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "task": "Start at https://en.wikipedia.org/wiki/Main_Page, search for the cumulonimbus cloud article with the site search, and report the cloud's abbreviation given in the article's infobox.",
+  "startedAt": "2026-12-17T11:39:04.758Z",
+  "outcome": "done",
+  "totalMs": 5343,
+  "agentMs": 5343,
+  "personMs": 0,
+  "firstActionMs": 1639,
+  "answer": "The article's infobox lists the abbreviation as **Cb.** (cumulonimbus is abbreviated as Cb.).",
+  "phases": {
+    "see": {
+      "count": 3,
+      "totalMs": 677,
+      "p50": 218,
+      "p90": 384,
+      "max": 384
+    },
+    "think": {
+      "count": 3,
+      "totalMs": 3183,
+      "p50": 919,
+      "p90": 1421,
+      "max": 1421
+    },
+    "act": {
+      "count": 3,
+      "totalMs": 678,
+      "p50": 273,
+      "p90": 291,
+      "max": 291
+    },
+    "expect": {
+      "count": 2,
+      "totalMs": 740,
+      "p50": 553,
+      "p90": 553,
+      "max": 553
+    }
+  },
+  "model": {
+    "calls": 3,
+    "promptTokens": 9134,
+    "cachedTokens": 5760,
+    "completionTokens": 236,
+    "ms": {
+      "count": 3,
+      "totalMs": 3183,
+      "p50": 919,
+      "p90": 1421,
+      "max": 1421
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open https://en.wikipedia.org/wiki/Main_Page",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 478
+    },
+    {
+      "id": "i2",
+      "do": "type",
+      "what": "Type \"cumulonimbus cloud\" in \"Search Wikipedia\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 64,
+      "ranMs": 274
+    },
+    {
+      "id": "i3",
+      "do": "press",
+      "what": "Press Enter",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 338,
+      "ranMs": 667
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 3,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "wiki-cb",
+    "surface": "browser"
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "task": "Start at https://en.wikipedia.org/wiki/Main_Page, search for the cumulonimbus cloud article with the site search, and report the cloud's abbreviation given in the article's infobox.",
+  "startedAt": "2026-12-17T11:39:53.173Z",
+  "outcome": "done",
+  "totalMs": 4649,
+  "agentMs": 4649,
+  "personMs": 0,
+  "firstActionMs": 1266,
+  "answer": "The infobox lists the abbreviation as **Cb.**",
+  "phases": {
+    "see": {
+      "count": 3,
+      "totalMs": 942,
+      "p50": 214,
+      "p90": 563,
+      "max": 563
+    },
+    "think": {
+      "count": 3,
+      "totalMs": 2991,
+      "p50": 1051,
+      "p90": 1264,
+      "max": 1264
+    },
+    "act": {
+      "count": 3,
+      "totalMs": 609,
+      "p50": 222,
+      "p90": 276,
+      "max": 276
+    }
+  },
+  "model": {
+    "calls": 3,
+    "promptTokens": 8917,
+    "cachedTokens": 5760,
+    "completionTokens": 165,
+    "ms": {
+      "count": 3,
+      "totalMs": 2991,
+      "p50": 1051,
+      "p90": 1264,
+      "max": 1264
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open https://en.wikipedia.org/wiki/Main_Page",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 223
+    },
+    {
+      "id": "i2",
+      "do": "type",
+      "what": "Type \"cumulonimbus cloud\" in \"Search Wikipedia\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 104,
+      "ranMs": 276
+    },
+    {
+      "id": "i3",
+      "do": "press",
+      "what": "Press Enter",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 380,
+      "ranMs": 112
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 3,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "wiki-cb",
+    "surface": "browser"
+  }
+}

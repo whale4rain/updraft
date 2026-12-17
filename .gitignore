@@ -1,0 +1,8 @@
+node_modules/
+dist/
+apps/desktop/out/
+.tnega/
+coverage/
+.updraft/
+apps/desktop/smoke-shots/
+evals/gate/.run.bundle.mjs

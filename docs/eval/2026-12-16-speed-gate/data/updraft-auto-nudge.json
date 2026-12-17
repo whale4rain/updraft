@@ -1,0 +1,314 @@
+[
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-auto",
+  "rep": 0,
+  "steps": 7,
+  "secs": 9.478,
+  "hit": 37760,
+  "miss": 8219,
+  "out": 768,
+  "modelMs": 6395,
+  "intents": {
+   "done": 10
+  },
+  "answer": "Order placed: 2 Blue Mug + 1 Desk Lamp, Ada Lovelace (ada@example.com), Express shipping, terms accepted. Order code: ORD-4474-ADA (total $44.74).",
+  "ok": true,
+  "costUsd": 0.001807
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-auto",
+  "rep": 0,
+  "steps": 10,
+  "secs": 15.397,
+  "hit": 46848,
+  "miss": 7514,
+  "out": 1436,
+  "modelMs": 12112,
+  "intents": {
+   "done": 9,
+   "stale": 1
+  },
+  "answer": "Turned on Weekly digest and set time zone to America/Halifax, then saved. Confirmation: \"Settings saved\" — \"Saved 2 values.\"",
+  "ok": true,
+  "costUsd": 0.002129
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-auto",
+  "rep": 0,
+  "steps": 5,
+  "secs": 7.595,
+  "hit": 18176,
+  "miss": 4747,
+  "out": 859,
+  "modelMs": 6286,
+  "intents": {
+   "done": 4
+  },
+  "answer": "The order placed by Grace Hopper (exact spelling) is order #1137, with a total of $48.81. (All other Grace entries are misspelled \"Grace Hooper\".)",
+  "ok": true,
+  "costUsd": 0.001282
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-auto",
+  "rep": 0,
+  "steps": 3,
+  "secs": 5.659,
+  "hit": 6528,
+  "miss": 2040,
+  "out": 208,
+  "modelMs": 3472,
+  "intents": {
+   "done": 3
+  },
+  "answer": "The search led to the Cumulonimbus cloud article. Its infobox lists the abbreviation as **Cb.** (also stated in the lead: \"Cumulonimbus is abbreviated as Cb.\").",
+  "ok": true,
+  "costUsd": 0.00045
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-auto",
+  "rep": 0,
+  "steps": 4,
+  "secs": 6.28,
+  "hit": 8704,
+  "miss": 2390,
+  "out": 570,
+  "modelMs": 4932,
+  "intents": {
+   "done": 4
+  },
+  "answer": "For `os.path.join`, the docs say:\n\n> “If a segment is an absolute path (which on Windows requires both a drive and a root), then all previous segments are ignor",
+  "ok": true,
+  "costUsd": 0.000727
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-auto",
+  "rep": 0,
+  "steps": 6,
+  "secs": 11.345,
+  "hit": 19200,
+  "miss": 5099,
+  "out": 931,
+  "modelMs": 7692,
+  "intents": {
+   "done": 5
+  },
+  "answer": "The boolean attribute is `open`. When present on `<details>`, its contents are visible; when absent, they are hidden.",
+  "ok": true,
+  "costUsd": 0.001381
+ },
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-auto",
+  "rep": 1,
+  "steps": 7,
+  "secs": 9.204,
+  "hit": 38400,
+  "miss": 8483,
+  "out": 658,
+  "modelMs": 6065,
+  "intents": {
+   "done": 10,
+   "stale": 1
+  },
+  "answer": "Order placed for 2 Blue Mugs and 1 Desk Lamp, checked out as Ada Lovelace (ada@example.com) with Express shipping and terms accepted. Order code: ORD-4474-ADA (",
+  "ok": true,
+  "costUsd": 0.001782
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-auto",
+  "rep": 1,
+  "steps": 12,
+  "secs": 15.671,
+  "hit": 54016,
+  "miss": 5542,
+  "out": 1478,
+  "modelMs": 12983,
+  "intents": {
+   "done": 8,
+   "stale": 2,
+   "failed": 1
+  },
+  "answer": "Done. Turned on **Weekly digest** and set the time zone to **America/Halifax**, changing nothing else. The confirmation reads:\n\n> **Settings saved**\n> Saved 2 v",
+  "ok": true,
+  "costUsd": 0.00188
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-auto",
+  "rep": 1,
+  "steps": 8,
+  "secs": 14.424,
+  "hit": 37632,
+  "miss": 5343,
+  "out": 2102,
+  "modelMs": 12757,
+  "intents": {
+   "done": 6
+  },
+  "answer": "The only order placed by \"Grace Hopper\" (exact spelling) is order #1137, with a total of $48.81. (All other similar rows are spelled \"Grace Hooper\".)",
+  "ok": true,
+  "costUsd": 0.002176
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-auto",
+  "rep": 1,
+  "steps": 4,
+  "secs": 7.762,
+  "hit": 8576,
+  "miss": 3574,
+  "out": 300,
+  "modelMs": 4432,
+  "intents": {
+   "done": 3
+  },
+  "answer": "The infobox abbreviation for the cumulonimbus cloud is **Cb.**",
+  "ok": true,
+  "costUsd": 0.000742
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-auto",
+  "rep": 1,
+  "steps": 3,
+  "secs": 4.454,
+  "hit": 5504,
+  "miss": 2163,
+  "out": 403,
+  "modelMs": 3468,
+  "intents": {
+   "done": 2
+  },
+  "answer": "From the os.path.join docs (Python 3.15.3): \"If a segment is an absolute path (which on Windows requires both a drive and a root), then all previous segments ar",
+  "ok": true,
+  "costUsd": 0.000583
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-auto",
+  "rep": 1,
+  "steps": 6,
+  "secs": 10.287,
+  "hit": 18944,
+  "miss": 4719,
+  "out": 761,
+  "modelMs": 6845,
+  "intents": {
+   "done": 5
+  },
+  "answer": "The boolean attribute is `open` — when present on `<details>`, its contents are visible.",
+  "ok": true,
+  "costUsd": 0.001221
+ },
+ {
+  "task": "shop-checkout",
+  "arm": "updraft-auto",
+  "rep": 2,
+  "steps": 7,
+  "secs": 9.679,
+  "hit": 38528,
+  "miss": 8535,
+  "out": 696,
+  "modelMs": 6465,
+  "intents": {
+   "done": 10,
+   "stale": 1
+  },
+  "answer": "Order placed as Ada Lovelace (ada@example.com) with 2 Blue Mugs and 1 Desk Lamp, Express shipping, terms accepted. Order code: ORD-4474-ADA (total charged $44.7",
+  "ok": true,
+  "costUsd": 0.001813
+ },
+ {
+  "task": "shop-settings",
+  "arm": "updraft-auto",
+  "rep": 2,
+  "steps": 10,
+  "secs": 16.386,
+  "hit": 43904,
+  "miss": 4836,
+  "out": 1703,
+  "modelMs": 13017,
+  "intents": {
+   "done": 7,
+   "stale": 2
+  },
+  "answer": "Done. The page confirmed with the heading **\"Settings saved\"** and the message **\"Saved 2 values.\"** (Weekly digest turned on and time zone set to America/Halif",
+  "ok": true,
+  "costUsd": 0.001879
+ },
+ {
+  "task": "shop-orders",
+  "arm": "updraft-auto",
+  "rep": 2,
+  "steps": 2,
+  "secs": 3.286,
+  "hit": 2304,
+  "miss": 4190,
+  "out": 392,
+  "modelMs": 2894,
+  "intents": {
+   "done": 1
+  },
+  "answer": "Order #1137, total **$48.81** (placed by Grace Hopper).",
+  "ok": true,
+  "costUsd": 0.000871
+ },
+ {
+  "task": "wiki-cb",
+  "arm": "updraft-auto",
+  "rep": 2,
+  "steps": 3,
+  "secs": 5.303,
+  "hit": 5504,
+  "miss": 3252,
+  "out": 241,
+  "modelMs": 3366,
+  "intents": {
+   "done": 2
+  },
+  "answer": "The infobox lists the abbreviation as **Cb.**",
+  "ok": true,
+  "costUsd": 0.000649
+ },
+ {
+  "task": "py-join",
+  "arm": "updraft-auto",
+  "rep": 2,
+  "steps": 3,
+  "secs": 5.677,
+  "hit": 5888,
+  "miss": 2188,
+  "out": 748,
+  "modelMs": 4572,
+  "intents": {
+   "done": 2
+  },
+  "answer": "When a component is an absolute path, os.path.join discards all earlier components. Docs quote: \"If a segment is an absolute path (which on Windows requires bot",
+  "ok": true,
+  "costUsd": 0.000795
+ },
+ {
+  "task": "mdn-details",
+  "arm": "updraft-auto",
+  "rep": 2,
+  "steps": 4,
+  "secs": 6.096,
+  "hit": 8576,
+  "miss": 3301,
+  "out": 299,
+  "modelMs": 3889,
+  "intents": {
+   "done": 3
+  },
+  "answer": "The `<details>` page lists the boolean attribute **`open`** — when present, it makes the element's contents visible (the disclosure widget starts expanded).",
+  "ok": true,
+  "costUsd": 0.0007
+ }
+]
