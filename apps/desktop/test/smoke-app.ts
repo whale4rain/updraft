@@ -8,10 +8,11 @@
 import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { app } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { chromium, type Page } from 'playwright-core'
 import type { Context } from '@tnega/core'
 import { ComputerService, type ComputerAction, type ComputerActionResult, type ComputerScreenshot, type ComputerStep, type ComputerTree, type ComputerWindow } from '@tnega/computer'
+import { CHANNELS } from '../electron/bridge.js'
 import { runApp } from '../electron/app.js'
 import { startRuntime, type Runtime } from '../electron/runtime.js'
 
@@ -19,6 +20,7 @@ const CDP = process.env.SMOKE_CDP ?? 'http://127.0.0.1:9333'
 const SHOTS = process.env.SMOKE_SHOTS ?? join(process.cwd(), 'smoke-shots')
 const TASK = process.env.SMOKE_TASK ?? 'Set the Webhooks endpoint URL to https://hooks.example.com/x, then send a test event.'
 const QUESTION = process.env.SMOKE_QUESTION ?? 'How many entries are in the /etc folder on this computer? Use a command, then just tell me the number.'
+const CHANGE = process.env.SMOKE_CHANGE ?? 'Make a folder named updraft-smoke in /tmp with a command.'
 const SHOT_MAX = 1024
 
 mkdirSync(SHOTS, { recursive: true })
@@ -127,6 +129,10 @@ const bounds = async (): Promise<ComputerWindow['bounds']> => {
   return { x: b.left ?? 0, y: b.top ?? 0, width: b.width ?? 0, height: b.height ?? 0 }
 }
 
+// A fake microphone, allowed without a prompt, for the Talk screenshot.
+app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+app.commandLine.appendSwitch('use-fake-ui-for-media-stream')
+
 let runtime: Runtime | undefined
 runApp(async options => {
   runtime = await startRuntime(options, {
@@ -148,6 +154,7 @@ runApp(async options => {
     if (event.type === 'usage') console.log(t, 'model', `${event.ms} ms`)
     if (event.type === 'say') console.log(t, 'say', event.text)
     if (event.type === 'intent' && event.intent.state === 'ready' && event.intent.target) take('2-ready', 120)
+    if (event.type === 'intent' && event.intent.state === 'ready' && event.intent.risk === 'review') take('7-review', 900)
     // The person grabs the mouse while a step is Ready: that step goes stale and Updraft waits.
     // Xvfb's pointer cannot be moved from here, so this enters where the pointer watch would.
     if (event.type === 'intent' && event.intent.state === 'ready' && event.intent.step.do === 'type' && !taken.has('5-you-have-it')) {
@@ -172,10 +179,20 @@ runApp(async options => {
         take('4-done', 800)
         // A question next: it must get an answer, even with the person on the mouse.
         setTimeout(() => agent.tell(QUESTION), 2_500)
-      } else {
+      } else if (finished === 2) {
         agent.humanInput('pointer')
         take('6-answer-stays', 600)
-        setTimeout(() => app.quit(), 2_000)
+        // A command that changes files: it runs by itself after a short review.
+        setTimeout(() => agent.tell(CHANGE), 2_500)
+      } else {
+        take('8-after-review', 600)
+        // Talk on a fake microphone (a tone): the bar shows its live level.
+        setTimeout(() => {
+          // Every page is titled Updraft; only the bar acts on the shortcut.
+          for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.state, { type: 'shortcut', action: 'talk' })
+          take('9-talking', 2_000)
+          setTimeout(() => app.quit(), 3_500)
+        }, 1_500)
       }
     }
   })

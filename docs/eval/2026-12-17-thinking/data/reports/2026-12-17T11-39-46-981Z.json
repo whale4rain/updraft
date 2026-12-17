@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "task": "On http://127.0.0.1:36193/orders find the order placed by Grace Hopper (exact spelling) and report its order number and total.",
+  "startedAt": "2026-12-17T11:39:46.981Z",
+  "outcome": "done",
+  "totalMs": 5842,
+  "agentMs": 5842,
+  "personMs": 0,
+  "firstActionMs": 1289,
+  "answer": "The only order with the exact spelling \"Grace Hopper\" is **#1137**, total **$48.81** (all other Grace entries are \"Grace Hooper\").",
+  "phases": {
+    "see": {
+      "count": 4,
+      "totalMs": 389,
+      "p50": 84,
+      "p90": 208,
+      "max": 208
+    },
+    "think": {
+      "count": 4,
+      "totalMs": 5250,
+      "p50": 1080,
+      "p90": 2422,
+      "max": 2422
+    },
+    "act": {
+      "count": 3,
+      "totalMs": 200,
+      "p50": 37,
+      "p90": 156,
+      "max": 156
+    }
+  },
+  "model": {
+    "calls": 4,
+    "promptTokens": 17346,
+    "cachedTokens": 12800,
+    "completionTokens": 224,
+    "ms": {
+      "count": 4,
+      "totalMs": 5250,
+      "p50": 1080,
+      "p90": 2422,
+      "max": 2422
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open http://127.0.0.1:36193/orders",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 37
+    },
+    {
+      "id": "i2",
+      "do": "scroll",
+      "what": "Scroll down",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 0,
+      "ranMs": 7
+    },
+    {
+      "id": "i3",
+      "do": "press",
+      "what": "Press End",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 0,
+      "ranMs": 156
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 3,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "shop-orders",
+    "surface": "browser"
+  }
+}

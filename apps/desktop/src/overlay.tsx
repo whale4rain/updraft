@@ -21,8 +21,13 @@ function Overlay() {
   const active = activeIntent(view)
   const working = ['thinking', 'acting', 'waiting-go', 'compacting'].includes(view.status)
   const human = view.lease === 'human' || view.status === 'paused'
-  const box = active?.target?.box
-  const aim = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : view.cursor ?? view.bar
+  // Boxes are in the display's points; the window may sit lower (the menu bar on a Mac).
+  const ox = view.origin?.x ?? 0
+  const oy = view.origin?.y ?? 0
+  const raw = active?.target?.box
+  const box = raw ? { x: raw.x - ox, y: raw.y - oy, width: raw.width, height: raw.height } : undefined
+  const rest = view.cursor ?? view.bar
+  const aim = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : rest ? { x: rest.x - ox, y: rest.y - oy } : undefined
   const glide = active?.state === 'ready' ? Math.max(view.holdMs, 160) : 200
   const waitingGo = active?.state === 'ready' && view.status === 'waiting-go'
 
@@ -31,7 +36,7 @@ function Overlay() {
       <div className={`edge${working && !human ? ' edge-on' : ''}${view.status === 'thinking' ? ' edge-thinking' : ''}`} aria-hidden="true" />
       {box && active && !human && (
         <div
-          className={`target target-${active.state}${active.risk === 'high' ? ' target-risky' : ''}`}
+          className={`target target-${active.state}${active.risk !== 'low' ? ' target-risky' : ''}`}
           style={{ left: box.x - 4, top: box.y - 4, width: box.width + 8, height: box.height + 8 }}
           aria-hidden="true"
         />

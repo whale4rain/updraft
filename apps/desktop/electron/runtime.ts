@@ -9,7 +9,8 @@ import { localCommands } from '@updraft/commands'
 import { computerDriver } from '@updraft/computer-driver'
 import { EventLog, redactRiskyText } from '@updraft/log'
 import { Updraft } from '@updraft/loop'
-import { deepseek } from '@updraft/model'
+import { DEFAULT_MODEL, deepseek } from '@updraft/model'
+import { Recorder } from '@updraft/report'
 import { Watcher, type Frame, type FrameSource } from '@updraft/stream'
 import type { SpeechMessage } from './bridge.js'
 
@@ -27,7 +28,12 @@ export interface RuntimeOptions {
   platform: NodeJS.Platform
   /** Where each session's log goes, one file per start. */
   logDir: string
+  /** Where a report of each task goes (JSON and Markdown): timings, model use, steps. */
+  reportDir?: string
 }
+
+/** Thinking off unless UPDRAFT_THINKING=low: as accurate on the speed gate, 12% faster per call (docs/eval/2026-12-17-thinking). */
+const THINKING = process.env.UPDRAFT_THINKING === 'low' ? 'low' : 'off'
 
 export interface InputHook {
   /** Whether a global hook for keys, clicks and wheels is running. */
@@ -57,7 +63,7 @@ function keyedModel(apiKey: () => Promise<string | undefined>): LLMAdapter {
   const current = async (): Promise<LLMAdapter> => {
     const key = await apiKey()
     if (!key) throw new Error('add your DeepSeek key in the bar first')
-    if (cached?.key !== key) cached = { key, adapter: deepseek({ apiKey: key }) }
+    if (cached?.key !== key) cached = { key, adapter: deepseek({ apiKey: key, thinking: THINKING }) }
     return cached.adapter
   }
   return {
@@ -86,7 +92,7 @@ export interface RuntimeParts {
 export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts = {}): Promise<Runtime> {
   const ctx = new Context()
   // The driver process stops when its plugin is disposed.
-  const computerPlugin = parts.computer ? ctx.plugin(parts.computer) : ctx.plugin(computerCua, { observe: 'off', delivery: 'foreground' })
+  const computerPlugin = parts.computer ? ctx.plugin(parts.computer) : ctx.plugin(computerCua, { observe: 'off', delivery: 'foreground', agentCursor: false })
   const speechPlugin = ctx.plugin(speechDeepSeek, { apiKey: options.apiKey })
   await computerPlugin
   await speechPlugin
@@ -132,10 +138,17 @@ export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts 
     surface: 'desktop',
     os: OS_NAMES[options.platform] ?? options.platform,
     commands: localCommands({ platform: options.platform }),
-    reasoningEffort: 'low',
     // One file per session; what was typed into a high-risk step never reaches it.
     log: new EventLog(join(options.logDir, `${new Date().toISOString().replace(/[:.]/gu, '-')}.jsonl`), { redact: redactRiskyText }),
   })
+
+  if (options.reportDir) {
+    const recorder = new Recorder({
+      dir: options.reportDir,
+      settings: { model: DEFAULT_MODEL, thinking: THINKING, surface: 'desktop', os: OS_NAMES[options.platform] ?? options.platform },
+    })
+    agent.on(event => recorder.take(event))
+  }
 
   let speaking: AbortController | undefined
   let nextSpeech = 0

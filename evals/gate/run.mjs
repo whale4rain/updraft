@@ -11,11 +11,14 @@ import { browserPlaywright } from '@tnega/browser-playwright'
 import { toolBrowser } from '@tnega/tool-browser'
 import { startBrowserRun } from '@updraft/browser-driver'
 import { deepseek } from '@updraft/model'
+import { Recorder } from '@updraft/report'
 import { startShop } from './shop.mjs'
 import { TASKS, cost } from './tasks.mjs'
 
 const MODEL = 'deepseek-v4-flash'
 const MAX_STEPS = 30
+/** Updraft's arm: thinking off (default) or low, to weigh speed against getting it right. */
+const THINKING = process.env.THINKING === 'low' ? 'low' : 'off'
 
 async function llm(messages, toolDefs) {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -77,8 +80,13 @@ async function tnegaArm(task) {
 async function updraftArm(task) {
   const shop = await startShop()
   const base = `http://127.0.0.1:${shop.address().port}`
-  const server = await startBrowserRun({ llm: deepseek(MODEL), reasoningEffort: 'low', holdBaseMs: 0, autoGo: true, ...(process.env.LOG_DIR ? { logPath: `${process.env.LOG_DIR}/${task.id}-${Date.now()}.jsonl` } : {}), ...(process.env.IMAGES ? { images: process.env.IMAGES } : {}) })
+  const server = await startBrowserRun({ llm: deepseek({ model: MODEL, thinking: THINKING }), holdBaseMs: 0, autoGo: true, ...(process.env.LOG_DIR ? { logPath: `${process.env.LOG_DIR}/${task.id}-${Date.now()}.jsonl` } : {}), ...(process.env.IMAGES ? { images: process.env.IMAGES } : {}) })
   const usage = { hit: 0, miss: 0, out: 0, modelMs: 0 }
+  // One run report per task (REPORT_DIR): where the time went, step by step.
+  if (process.env.REPORT_DIR) {
+    const recorder = new Recorder({ dir: process.env.REPORT_DIR, settings: { model: MODEL, thinking: THINKING, task: task.id, surface: 'browser' } })
+    server.agent.on(event => recorder.take(event))
+  }
   let steps = 0
   let answer = null
   const intents = {}
@@ -110,7 +118,7 @@ for (let rep = 0; rep < reps; rep++) {
   for (const task of TASKS.filter(item => !process.env.ONLY || process.env.ONLY.split(',').includes(item.id))) {
     try {
       const result = await (arm === 'tnega' ? tnegaArm(task) : updraftArm(task))
-      const row = { task: task.id, arm: arm === 'updraft' && process.env.IMAGES ? `updraft-${process.env.IMAGES}` : arm, rep, ...result, costUsd: +cost(result).toFixed(6), answer: result.answer?.slice(0, 160) }
+      const row = { task: task.id, arm: arm === 'updraft' ? `updraft-thinking-${THINKING}${process.env.IMAGES ? `-${process.env.IMAGES}` : ''}` : arm, rep, ...result, costUsd: +cost(result).toFixed(6), answer: result.answer?.slice(0, 160) }
       console.log(JSON.stringify(row))
       results.push(row)
     } catch (error) {

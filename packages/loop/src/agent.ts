@@ -1,12 +1,12 @@
 import type { LLMAdapter, LLMCompletion } from '@tnega/agent'
 import type { ModelMessage, ModelToolCall } from '@tnega/session'
 import type { ToolDefinition } from '@tnega/tools'
-import { advance, describe, guard, holdMs, isSettled, parseStep, type Intent, type IntentState, type IntentStep } from '@updraft/intent'
+import { REVIEW_MS, advance, describe, guard, holdMs, isSettled, parseStep, type Intent, type IntentState, type IntentStep } from '@updraft/intent'
 import { EventLog } from '@updraft/log'
 import type { Watcher } from '@updraft/stream'
 import { InputLease, VersionClock, validateCommit } from '@updraft/versions'
 import { DEFAULT_COMPACTION, cutPoint, estimateTokens, fold, summarize, type CompactionPolicy } from './compact.js'
-import { Eye, expectMet, type ImageMode, targetNow, targetRead, type Moment } from './observe.js'
+import { Eye, expectMet, type ImageMode, targetAt, targetNow, targetRead, type Moment } from './observe.js'
 import { loopTools, systemPrompt, type Surface } from './prompt.js'
 import type { CommandRunner, LoopEvent, LoopStatus, ScreenDriver } from './types.js'
 
@@ -44,6 +44,8 @@ export interface UpdraftOptions {
   commands?: CommandRunner
   /** Longest a command may run, in ms. */
   commandTimeoutMs?: number
+  /** How long a step under review runs by itself after, in ms (see `REVIEW_MS`). */
+  reviewMs?: number
 }
 
 interface PendingCompaction {
@@ -92,6 +94,9 @@ export class Updraft {
   private _pending: PendingCompaction | undefined
   private _quiet = 0
   private _taskFinished = false
+  /** A look step asked for a picture in the next moment, maybe of a region. */
+  private _look: { region?: { x: number; y: number; width: number; height: number } } | undefined
+  private _taskStarted = 0
   private readonly _policy: CompactionPolicy | undefined
   private readonly _tools: ToolDefinition[]
 
@@ -197,12 +202,18 @@ export class Updraft {
   // -------------------------------------------------------------------------
 
   private async _drive(): Promise<void> {
+    this._taskStarted = Date.now()
+    this._emit({ type: 'task', phase: 'start', text: this._inbox.join('\n').slice(0, 500) })
+    let outcome: 'done' | 'stopped' | 'error' = 'done'
     try {
       while (this._inbox.length && !this._stopped) await this._task()
+      if (this._stopped) outcome = 'stopped'
       if (!this._stopped && this._status !== 'error') this._setStatus('done')
     } catch (error) {
+      outcome = 'error'
       this._setStatus('error', error instanceof Error ? error.message : String(error))
     } finally {
+      this._emit({ type: 'task', phase: 'end', outcome, ms: Date.now() - this._taskStarted })
       this._stopped = false
       if (this._status !== 'error' && this._status !== 'done') this._setStatus('idle')
     }
@@ -263,7 +274,9 @@ export class Updraft {
       }
       // After a step that failed or went stale, show the screen too: words may have misled.
       const troubled = this.intents().some(intent => intent.chunk === this._chunk && (intent.state === 'failed' || intent.state === 'stale'))
-      const moment = acted && !finished ? await this._moment({ picture: troubled }) : undefined
+      const look = this._look
+      this._look = undefined
+      const moment = acted && !finished ? await this._moment({ picture: troubled || !!look, ...(look ? { look: true } : {}), ...(look?.region ? { region: look.region } : {}) }) : undefined
       // Steps that change nothing, again and again, mean the model is searching: say so once.
       this._quiet = moment && /\nNo change in the (page|viewport)\./u.test(moment.text) ? this._quiet + 1 : 0
       const nudge = this._quiet === QUIET_NUDGE ? `\n\nYour last ${QUIET_NUDGE} steps changed nothing on the screen. If the answer is in the page words you already have, read them again and finish; otherwise try a different way.` : ''
@@ -301,8 +314,10 @@ export class Updraft {
     this.messages.push({ role: 'user', content: `${text}\n\n${moment.text}`, ...(moment.attachments.length ? { attachments: moment.attachments } : {}) })
   }
 
-  private async _moment(options: { keyframe?: boolean; picture?: boolean } = {}): Promise<Moment> {
+  private async _moment(options: { keyframe?: boolean; picture?: boolean; look?: boolean; region?: { x: number; y: number; width: number; height: number } } = {}): Promise<Moment> {
+    const started = Date.now()
     const moment = await this._eye.moment(options)
+    this._emit({ type: 'timing', phase: 'see', ms: Date.now() - started })
     this._emit({ type: 'moment', v: moment.v, t: moment.t, text: moment.text, ...(moment.image ? { image: moment.image } : {}) })
     return moment
   }
@@ -319,6 +334,7 @@ export class Updraft {
         ...(this._options.reasoningEffort ? { reasoningEffort: this._options.reasoningEffort } : {}),
         ...(this._options.maxTokens ? { maxTokens: this._options.maxTokens } : {}),
       })
+      this._emit({ type: 'timing', phase: 'think', ms: Date.now() - started })
       if (completion.usage) {
         this._lastUsage = completion.usage
         this._emit({
@@ -462,7 +478,9 @@ export class Updraft {
         return
       }
       const ref = 'ref' in step ? step.ref : undefined
-      const target = ref && tree ? targetRead(tree, ref) : undefined
+      // A point step's target is what is under the point, so the guard reads its words too.
+      const point = step.do === 'click_at' || step.do === 'move' || step.do === 'drag' ? { x: step.x, y: step.y } : undefined
+      const target = ref && tree ? targetRead(tree, ref) : point ? targetAt(tree, point.x, point.y) : undefined
       const verdict = guard(step, target, { origin, allowedOrigins: this._allowed }, fields.risky === true ? 'high' : 'low')
       const intent: Intent = {
         id: `i${++this._nextId}`,
@@ -492,9 +510,13 @@ export class Updraft {
         this._move(intent, 'cancelled', STOP_NOTE)
         continue
       }
-      const hold = intent.risk === 'high' && !this._options.autoGo ? undefined : holdMs(intent.step, this._cursor, intent.target?.box, this._options.holdBaseMs ?? 250)
+      const glide = holdMs(intent.step, this._cursor, intent.target?.box, this._options.holdBaseMs ?? 250)
+      const hold = this._options.autoGo || intent.risk === 'low' ? glide : intent.risk === 'review' ? Math.max(glide, this._options.reviewMs ?? REVIEW_MS) : undefined
+      const readyAt = Date.now()
       intent = this._move(intent, 'ready', undefined, hold)
       const decision = await this._ready(intent, hold)
+      // Time held: a Go is the person's time, a glide or review hold the agent's.
+      if (hold !== 0) this._emit({ type: 'timing', phase: hold === undefined ? 'person' : 'hold', ms: Date.now() - readyAt })
       intent = this._intents.get(intent.id) ?? intent
       if (decision.decision === 'cancel') {
         this._move(intent, 'cancelled', decision.note)
@@ -502,12 +524,18 @@ export class Updraft {
         continue
       }
       if (this.lease.owner === 'human') {
+        const paused = Date.now()
         this._setStatus('paused', 'you have the mouse')
         await this.lease.whenFree()
         this._setStatus('acting')
+        this._emit({ type: 'timing', phase: 'person', ms: Date.now() - paused })
       }
       const ref = 'ref' in intent.step ? intent.step.ref : undefined
-      const now = ref ? targetNow(await this._options.driver.tree(), ref) : 'unchecked'
+      // Before this batch has done anything, a still screen is the tree the model saw: no second read.
+      const checking = Date.now()
+      const still = intent.id === intents[0]?.id ? this._eye.stillTree() : undefined
+      const now = ref ? targetNow(still ?? await this._options.driver.tree(), ref) : 'unchecked'
+      if (ref && !still) this._emit({ type: 'timing', phase: 'check', ms: Date.now() - checking })
       const check = validateCommit(intent, this.clock, now)
       if (!check.ok) {
         this._move(intent, 'stale', check.reason)
@@ -521,8 +549,10 @@ export class Updraft {
       }
       intent = this._move(intent, 'running')
       let note: string | undefined
+      const ran = Date.now()
       try {
         note = await this._run(intent.step)
+        this._emit({ type: 'timing', phase: intent.step.do === 'run' ? 'command' : 'act', ms: Date.now() - ran })
       } catch (error) {
         this.lease.releaseAgent()
         this.clock.bump('agent', { note: `failed ${intent.id}` })
@@ -538,7 +568,10 @@ export class Updraft {
       if (box) this._cursor = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
       // The last step of a batch stops nothing, so it gets one look instead of a wait.
       const last = intent === intents.at(-1) || first.id === intents.at(-1)?.id
-      if (intent.expect && !(await this._expect(intent.expect, last ? 0 : undefined))) {
+      const expecting = Date.now()
+      const met = intent.expect ? await this._expect(intent.expect, last ? 0 : undefined) : true
+      if (intent.expect) this._emit({ type: 'timing', phase: 'expect', ms: Date.now() - expecting })
+      if (!met) {
         this._move(intent, 'failed', `ran, but "${intent.expect}" is not on the screen`)
         stopped = true
         continue
@@ -565,6 +598,10 @@ export class Updraft {
       return change ? `the screen changed after ${((change.frame.t - latest.t) / 1000).toFixed(1)} s` : 'no change'
     }
     if (step.do === 'run') return this._command(step.command)
+    if (step.do === 'look') {
+      this._look = step.region ? { region: step.region } : {}
+      return 'the next moment carries a picture'
+    }
     const result = await this._options.driver.act(step)
     return result.note
   }

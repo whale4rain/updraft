@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "task": "On the shop at http://127.0.0.1:42953/ add 2 Blue Mug and 1 Desk Lamp to the cart, then check out as Ada Lovelace (ada@example.com) with Express shipping, accepting the terms. Report the order code.",
+  "startedAt": "2026-12-17T11:38:42.942Z",
+  "outcome": "done",
+  "totalMs": 11183,
+  "agentMs": 11183,
+  "personMs": 0,
+  "firstActionMs": 1293,
+  "answer": "Order placed (2 Blue Mug, 1 Desk Lamp, Ada Lovelace, Express, terms accepted). Order code: ORD-4474-ADA, total charged $44.74.",
+  "phases": {
+    "see": {
+      "count": 7,
+      "totalMs": 883,
+      "p50": 102,
+      "p90": 250,
+      "max": 250
+    },
+    "think": {
+      "count": 7,
+      "totalMs": 7994,
+      "p50": 1073,
+      "p90": 1513,
+      "max": 1513
+    },
+    "act": {
+      "count": 10,
+      "totalMs": 1780,
+      "p50": 186,
+      "p90": 230,
+      "max": 230
+    },
+    "hold": {
+      "count": 10,
+      "totalMs": 329,
+      "p50": 21,
+      "p90": 74,
+      "max": 74
+    }
+  },
+  "model": {
+    "calls": 7,
+    "promptTokens": 48476,
+    "cachedTokens": 39296,
+    "completionTokens": 635,
+    "ms": {
+      "count": 7,
+      "totalMs": 7994,
+      "p50": 1073,
+      "p90": 1513,
+      "max": 1513
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open http://127.0.0.1:42953/",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 49
+    },
+    {
+      "id": "i2",
+      "do": "type",
+      "what": "Type \"2\" in \"Qty for Blue Mug\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 36,
+      "ranMs": 166
+    },
+    {
+      "id": "i3",
+      "do": "click",
+      "what": "Click \"Add Blue Mug to cart\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 258,
+      "ranMs": 228
+    },
+    {
+      "id": "i4",
+      "do": "click",
+      "what": "Click \"Add Desk Lamp to cart\"",
+      "risk": "low",
+      "state": "stale",
+      "note": "target e39 is gone"
+    },
+    {
+      "id": "i5",
+      "do": "click",
+      "what": "Click \"Shop\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 78,
+      "ranMs": 218
+    },
+    {
+      "id": "i6",
+      "do": "click",
+      "what": "Click \"Add Desk Lamp to cart\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 107,
+      "ranMs": 230
+    },
+    {
+      "id": "i7",
+      "do": "click",
+      "what": "Click \"Cart\"",
+      "risk": "low",
+      "state": "stale",
+      "note": "target f2e4 is gone"
+    },
+    {
+      "id": "i8",
+      "do": "type",
+      "what": "Type \"Ada Lovelace\" in \"Full name\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 61,
+      "ranMs": 163
+    },
+    {
+      "id": "i9",
+      "do": "type",
+      "what": "Type \"ada@example.com\" in \"Email\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 237,
+      "ranMs": 163
+    },
+    {
+      "id": "i10",
+      "do": "select",
+      "what": "Choose \"Express ($15.00)\" in \"Shipping\"",
+      "risk": "low",
+      "state": "done",
+      "note": "selected express",
+      "waitedMs": 412,
+      "ranMs": 158
+    },
+    {
+      "id": "i11",
+      "do": "click",
+      "what": "Click \"I accept the terms\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 593,
+      "ranMs": 186
+    },
+    {
+      "id": "i12",
+      "do": "click",
+      "what": "Click \"Place order\"",
+      "risk": "high",
+      "state": "done",
+      "waitedMs": 13,
+      "ranMs": 220
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 10,
+    "cancelled": 0,
+    "stale": 2,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "shop-checkout",
+    "surface": "browser"
+  }
+}

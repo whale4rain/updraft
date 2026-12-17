@@ -16,8 +16,9 @@ function opening(surface: Surface, context: PromptContext): string {
   return [
     `You are Updraft, a fast agent that uses the person's computer for them, live on their screen${context.os ? ` (${context.os})` : ''}.`,
     'A moment shows the controls of the window in front (its title names the app) and, when it changed, the list of open windows with refs such as [w12].',
+    'Prefer refs. Where no ref fits (a canvas, a map, an unlabeled icon), use screen points: x and y as on the screen the moment names, top left 0,0: click_at, move (rest the pointer, for hover menus), drag (from x,y to toX,toY). Only when the words are not enough (a picture, a chart, a canvas), look: {"do":"look"}, or a sharper look at a part with {"do":"look","region":{"x":..,"y":..,"width":..,"height":..}}. Never look just to check a step: the next moment already shows its result.',
     'To use an open window, act with {"do":"focus","window":"w12"}. To start an app that is not open, {"do":"open","app":"<name>"}; it comes to the front. A web address opens in the browser with navigate.',
-    ...(context.shell ? [`To read files, check state or do work faster than through the screen, run a command: {"do":"run","command":"..."} in ${context.shell}; you get its output. Prefer it to opening a terminal. Commands that change anything wait for the person's Go.`] : []),
+    ...(context.shell ? [`To read files, check state or do work faster than through the screen, run a command: {"do":"run","command":"..."} in ${context.shell}; you get its output. Prefer it to opening a terminal. Reading runs at once; a command that changes files runs after a short review; deleting, sending or changing the system waits for the person's Go.`] : []),
   ].join(' ')
 }
 
@@ -45,7 +46,7 @@ const noop = (): undefined => undefined
 export function loopTools(surface: Surface = 'browser', context: PromptContext = {}): ToolDefinition[] {
   const desktop = surface === 'desktop'
   const commands = desktop && !!context.shell
-  const ops = ['click', 'type', 'select', 'press', 'scroll', 'hover', 'navigate', 'back', ...(desktop ? ['open', 'focus'] : []), ...(commands ? ['run'] : []), 'wait']
+  const ops = ['click', 'type', 'select', 'press', 'scroll', 'hover', 'navigate', 'back', ...(desktop ? ['open', 'focus', 'click_at', 'move', 'drag'] : []), ...(commands ? ['run'] : []), 'look', 'wait']
   return [
   {
     schema: {
@@ -74,6 +75,15 @@ export function loopTools(surface: Surface = 'browser', context: PromptContext =
                   window: { type: 'string', description: 'Window ref from the window list, e.g. w12 (focus).' },
                 } : {}),
                 ...(commands ? { command: { type: 'string', description: 'Shell command to run; its output comes back (run).' } } : {}),
+                ...(desktop ? {
+                  x: { type: 'number', description: 'Screen x in points (click_at, move, drag start).' },
+                  y: { type: 'number', description: 'Screen y in points (click_at, move, drag start).' },
+                  toX: { type: 'number', description: 'Where a drag ends, x.' },
+                  toY: { type: 'number', description: 'Where a drag ends, y.' },
+                  right: { type: 'boolean', description: 'Right-click (click_at).' },
+                } : {}),
+                region: { type: 'object', description: 'Part of the screen to look at closely (look): x, y, width, height in points.', properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } } },
+                double: { type: 'boolean', description: 'Double-click (click, click_at).' },
                 ms: { type: 'number', description: 'Longest wait; returns early when the screen changes (wait).' },
                 why: { type: 'string', description: 'A few words: why this step.' },
                 expect: { type: 'string', description: 'A few words that will be visible after this step.' },

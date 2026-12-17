@@ -28,6 +28,11 @@ export interface View {
   bar?: { x: number; y: number }
   /** Updraft cannot see the screen, and why. */
   screen?: ScreenProblem
+  /**
+   * Where the overlay window really sits on the display, in points. macOS
+   * may keep a window under the menu bar; everything drawn moves back by this.
+   */
+  origin?: { x: number; y: number }
 }
 
 export const initialView: View = {
@@ -50,9 +55,11 @@ let nextLine = 0
 export function reduce(view: View, action: Action): View {
   switch (action.type) {
     case 'hello':
-      return { ...view, status: action.status, intents: action.intents.slice(-MAX_INTENTS), lease: action.lease, needsKey: action.needsKey, ...(action.screen ? { screen: action.screen } : {}) }
+      return { ...view, status: action.status, intents: action.intents.slice(-MAX_INTENTS), lease: action.lease, needsKey: action.needsKey, ...(action.screen ? { screen: action.screen } : {}), ...(action.origin ? { origin: action.origin } : {}) }
     case 'screen':
       return { ...view, screen: { problem: action.problem, settings: action.settings } }
+    case 'overlay':
+      return { ...view, origin: { x: action.x, y: action.y } }
     case 'key':
       return { ...view, needsKey: action.needsKey }
     case 'bar':
@@ -90,6 +97,9 @@ function reduceLoop(view: View, event: LoopEvent): View {
       return { ...view, version: event.v }
     case 'usage':
       return { ...view, usage: { ms: event.ms, promptTokens: event.promptTokens, cachedTokens: event.cachedTokens } }
+    case 'task':
+    case 'timing':
+      return view
     case 'compacted':
       return { ...view, lines: [...view.lines, { id: nextLine++, from: 'note' as const, text: `Context compacted (${event.mode}): ${Math.round(event.before / 1000)}k → ${Math.round(event.after / 1000)}k tokens` }].slice(-MAX_LINES) }
   }

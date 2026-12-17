@@ -41,9 +41,13 @@ function send(message: StateMessage): void {
   for (const window of [overlay, bar]) if (window && !window.isDestroyed()) window.webContents.send(CHANNELS.state, message)
 }
 
+let overlayOrigin: { x: number; y: number } | undefined
+
 function createOverlay(target: Display): BrowserWindow {
   const window = new BrowserWindow({
     ...target.bounds,
+    // macOS moves a window below the menu bar unless it may be larger than the screen.
+    enableLargerThanScreen: true,
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
@@ -64,7 +68,14 @@ function createOverlay(target: Display): BrowserWindow {
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   window.setContentProtection(true)
   void window.loadFile(page('overlay'))
-  window.once('ready-to-show', () => window.showInactive())
+  window.once('ready-to-show', () => {
+    window.setBounds(target.bounds)
+    window.showInactive()
+    // Whatever the OS did with it, the overlay draws in the display's points.
+    const placed = window.getBounds()
+    overlayOrigin = { x: placed.x - target.bounds.x, y: placed.y - target.bounds.y }
+    send({ type: 'overlay', ...overlayOrigin })
+  })
   return window
 }
 
@@ -112,6 +123,25 @@ function createCapture(): BrowserWindow {
   })
   void window.loadFile(page('capture'))
   return window
+}
+
+/** Enter lets the step that waits for the person run (Go, or run a review now); only while one waits. */
+function syncEnter(waiting: string | undefined, lease: LeaseOwner): void {
+  const want = waiting !== undefined && lease !== 'human'
+  const has = globalShortcut.isRegistered('Enter')
+  if (want && !has) {
+    globalShortcut.register('Enter', () => {
+      // In the bar, Enter still sends what the person typed; the bar decides.
+      if (bar && !bar.isDestroyed() && bar.isFocused()) {
+        send({ type: 'shortcut', action: 'enter' })
+        return
+      }
+      const ready = runtime?.agent.intents().find(intent => intent.state === 'ready' && intent.risk !== 'low')
+      if (ready) runtime?.agent.go(ready.id)
+    })
+  } else if (!want && has) {
+    globalShortcut.unregister('Enter')
+  }
 }
 
 /** Escape cancels the step that is Ready, or stops the agent; only while the agent has the screen. */
@@ -203,6 +233,7 @@ export async function startApp(createRuntime: (options: RuntimeOptions) => Promi
       needsKey: !(await readKey()),
       voices: await current.voices(),
       ...(screenIssue ? { screen: screenIssue } : {}),
+      ...(overlayOrigin ? { origin: overlayOrigin } : {}),
     }
   }
   ipcMain.handle(CHANNELS.hello, async () => {
@@ -259,19 +290,23 @@ export async function startApp(createRuntime: (options: RuntimeOptions) => Promi
     openUrl: url => shell.openExternal(url),
     platform: process.platform,
     logDir: join(app.getPath('userData'), 'sessions'),
+    reportDir: process.env.UPDRAFT_REPORT_DIR ?? join(app.getPath('userData'), 'reports'),
   })
   const current = runtime
   const agent = current.agent
+  const waitingId = (): string | undefined => agent.intents().find(intent => intent.state === 'ready' && intent.risk !== 'low')?.id
   agent.on(event => {
     if (event.type === 'status') {
       status = event.status
       syncShortcuts(status, lease)
     }
+    if (event.type === 'intent') syncEnter(waitingId(), lease)
     send({ type: 'loop', event })
   })
   agent.lease.subscribe(owner => {
     lease = owner
     syncShortcuts(status, lease)
+    syncEnter(waitingId(), lease)
     send({ type: 'lease', owner })
   })
 

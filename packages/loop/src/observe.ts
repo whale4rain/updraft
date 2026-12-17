@@ -44,6 +44,8 @@ export class Eye {
   private _shown: Frame | undefined
   private _tree: BrowserTree | undefined
   private _windows: string | undefined
+  /** The video frame the last moment was read at. */
+  private _frameSeq: number | undefined
 
   constructor(
     private readonly _driver: ScreenDriver,
@@ -66,6 +68,15 @@ export class Eye {
     return line
   }
 
+  /**
+   * The last moment's tree while the screen has not changed since (no new
+   * video frame): checking a step against it needs no second read.
+   */
+  stillTree(): BrowserTree | undefined {
+    const latest = this._watcher.latest()
+    return this._tree && latest && this._frameSeq !== undefined && latest.seq === this._frameSeq ? this._tree : undefined
+  }
+
   /** The tree of the last moment, for resolving refs. */
   get tree(): BrowserTree | undefined {
     return this._tree
@@ -78,7 +89,8 @@ export class Eye {
     this._windows = undefined
   }
 
-  async moment(options: { keyframe?: boolean; picture?: boolean; signal?: AbortSignal; note?: string } = {}): Promise<Moment> {
+  /** `look`: the model asked to see, so a picture comes whatever the image mode. */
+  async moment(options: { keyframe?: boolean; picture?: boolean; look?: boolean; region?: Box; signal?: AbortSignal; note?: string } = {}): Promise<Moment> {
     const frame = await this._watcher.settle(options.signal ? { signal: options.signal } : {})
     const tree = await this._driver.tree(options.signal)
     const windows = await this._windowLine(options.signal)
@@ -86,21 +98,36 @@ export class Eye {
     const view = pageView(tree, urlChanged ? undefined : this._basis)
     this._basis = view.basis
     this._tree = tree
+    this._frameSeq = frame?.seq
     const v = this._clock.bump('frame').v
     const t = this._clock.elapsed()
     const attachments: ModelAttachment[] = []
     let image: Moment['image']
     let imageNote = ''
     const thin = this._images === 'auto' && (options.picture === true || lines(tree.nodes).reduce((sum, line) => sum + line.text.length, 0) < THIN_WORDS)
-    const mode = this._images === 'auto' ? (thin ? 'keyframes' : 'none') : this._images
-    if (frame && mode !== 'none') {
+    const mode = options.look && this._images === 'none' ? 'keyframes' : this._images === 'auto' ? (thin ? 'keyframes' : 'none') : this._images
+    if (frame && options.region) {
+      // A look at a region: that part of the screen, as sharp as the video has it.
+      const scale = frameSize(frame).width / Math.max(1, tree.viewport.width)
+      const size = frameSize(frame)
+      const r = options.region
+      const x = Math.max(0, Math.min(size.width - 1, Math.round(r.x * scale)))
+      const y = Math.max(0, Math.min(size.height - 1, Math.round(r.y * scale)))
+      const region = { x, y, width: Math.max(1, Math.min(size.width - x, Math.round(r.width * scale))), height: Math.max(1, Math.min(size.height - y, Math.round(r.height * scale))) }
+      const crop = cropFrame(frame, region)
+      const data = crop.box.width > CROP_MAX_WIDTH ? scaleFrame({ data: crop.data, width: crop.box.width, height: crop.box.height }, CROP_MAX_WIDTH).data : crop.data
+      attachments.push({ type: 'image', mediaType: 'image/jpeg', data })
+      image = 'crop'
+      const box = toCss(crop.box, scale)
+      imageNote = `Image: a closer look at x ${box.x}–${box.x + box.width}, y ${box.y}–${box.y + box.height} of the ${tree.viewport.width}×${tree.viewport.height} screen.`
+    } else if (frame && mode !== 'none') {
       const scale = frameSize(frame).width / Math.max(1, tree.viewport.width)
       const diff = this._shown && !options.keyframe && !urlChanged && !options.picture ? diffFrames(this._shown, frame) : undefined
       if (!diff || diff.area >= KEYFRAME_AREA) {
         const small = scaleFrame(frame, KEYFRAME_WIDTH)
         attachments.push({ type: 'image', mediaType: 'image/jpeg', data: small.data })
         image = 'keyframe'
-        imageNote = `Image: the whole screen (${tree.viewport.width}×${tree.viewport.height} px, shown at ${small.width}×${small.height}).`
+        imageNote = `Image: the whole screen (${tree.viewport.width}×${tree.viewport.height} points, shown at ${small.width}×${small.height}; a point in it is x × ${(tree.viewport.width / small.width).toFixed(2)} on the screen).`
       } else if (diff.region && mode === 'changes') {
         const crop = cropFrame(frame, diff.region)
         const data = crop.box.width > CROP_MAX_WIDTH ? scaleFrame({ data: crop.data, width: crop.box.width, height: crop.box.height }, CROP_MAX_WIDTH).data : crop.data
@@ -155,6 +182,29 @@ export function targetRead(tree: BrowserTree, ref: string): TargetRead | undefin
   const node = findRef(tree.nodes, ref)
   if (!node) return undefined
   return { ref, role: node.role, label: labelOf(node), ...(node.box && node.box.width > 0 ? { box: node.box } : {}) }
+}
+
+/**
+ * What is under a screen point, as the target of a point step: the words of
+ * the smallest node whose box holds it (for the guard and the card), and a
+ * small box on the point itself, so the cursor goes exactly where the click
+ * lands.
+ */
+export function targetAt(tree: BrowserTree | undefined, x: number, y: number): TargetRead {
+  let best: BrowserTreeNode | undefined
+  const walk = (nodes: readonly BrowserTreeChild[]): void => {
+    for (const child of nodes) {
+      if (typeof child === 'string') continue
+      const box = child.box
+      if (box && box.width > 0 && x >= box.x && y >= box.y && x < box.x + box.width && y < box.y + box.height) {
+        if (!best?.box || box.width * box.height <= best.box.width * best.box.height) best = child
+      }
+      walk(child.children)
+    }
+  }
+  if (tree) walk(tree.nodes)
+  const box = { x: Math.round(x) - 12, y: Math.round(y) - 12, width: 24, height: 24 }
+  return { ref: `@${Math.round(x)},${Math.round(y)}`, role: best?.role ?? 'point', label: best ? labelOf(best) : '', box }
 }
 
 export function targetNow(tree: BrowserTree, ref: string): TargetNow {

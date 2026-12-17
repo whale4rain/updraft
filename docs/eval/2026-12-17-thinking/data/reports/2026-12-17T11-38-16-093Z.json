@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "task": "Start at https://en.wikipedia.org/wiki/Main_Page, search for the cumulonimbus cloud article with the site search, and report the cloud's abbreviation given in the article's infobox.",
+  "startedAt": "2026-12-17T11:38:16.093Z",
+  "outcome": "done",
+  "totalMs": 7815,
+  "agentMs": 7815,
+  "personMs": 0,
+  "firstActionMs": 1483,
+  "answer": "The cumulonimbus cloud article's infobox gives the abbreviation as \"Cb.\" (also written Cb in the text).",
+  "phases": {
+    "see": {
+      "count": 4,
+      "totalMs": 2919,
+      "p50": 681,
+      "p90": 1621,
+      "max": 1621
+    },
+    "think": {
+      "count": 4,
+      "totalMs": 4041,
+      "p50": 1100,
+      "p90": 1260,
+      "max": 1260
+    },
+    "act": {
+      "count": 3,
+      "totalMs": 769,
+      "p50": 276,
+      "p90": 321,
+      "max": 321
+    }
+  },
+  "model": {
+    "calls": 4,
+    "promptTokens": 12400,
+    "cachedTokens": 8448,
+    "completionTokens": 258,
+    "ms": {
+      "count": 4,
+      "totalMs": 4041,
+      "p50": 1100,
+      "p90": 1260,
+      "max": 1260
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open https://en.wikipedia.org/wiki/Main_Page",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 276
+    },
+    {
+      "id": "i2",
+      "do": "type",
+      "what": "Type \"cumulonimbus cloud\" in \"Search Wikipedia\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 86,
+      "ranMs": 321
+    },
+    {
+      "id": "i3",
+      "do": "press",
+      "what": "Press Enter",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 0,
+      "ranMs": 172
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 3,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "wiki-cb",
+    "surface": "browser"
+  }
+}

@@ -20,6 +20,24 @@ const MAC = /Mac/u.test(navigator.userAgent)
 const TOGGLE_KEYS = MAC ? 'Cmd+Shift+Space' : 'Ctrl+Shift+Space'
 const TALK_KEYS = MAC ? 'Option+Shift+Space' : 'Alt+Shift+Space'
 
+/** Bars in the live waveform: the last moments of the microphone level, newest on the right. */
+const WAVE_BARS = 20
+
+/**
+ * The microphone as you speak: one bar per level reading, so you can see it
+ * hears you and how loud. Its words are the phase (Listening, Hearing you).
+ */
+function Wave({ levels, hearing, label }: { levels: readonly number[]; hearing: boolean; label: string }) {
+  return (
+    <span className={`wave${hearing ? ' wave-hearing' : ''}`} role="img" aria-label={label}>
+      {levels.map((value, index) => (
+        // Speech RMS rarely passes 0.1: scale so a normal voice fills most of the height.
+        <span key={index} className="wave-bar" style={{ transform: `scaleY(${Math.max(0.08, Math.min(1, value * 14))})` }} />
+      ))}
+    </span>
+  )
+}
+
 function busy(view: View): boolean {
   return !['idle', 'done', 'error'].includes(view.status)
 }
@@ -35,7 +53,7 @@ function Bar() {
   const [key, setKey] = useState('')
   const [keyProblem, setKeyProblem] = useState('')
   const [phase, setPhase] = useState<VoicePhase>('off')
-  const [level, setLevel] = useState(0)
+  const [levels, setLevels] = useState<number[]>(() => Array.from({ length: WAVE_BARS }, () => 0))
   const [caption, setCaption] = useState('')
   const [dismissed, setDismissed] = useState<number>(-1)
   const wrap = useRef<HTMLDivElement>(null)
@@ -43,11 +61,12 @@ function Bar() {
   viewRef.current = view
   const voice = useRef<VoiceMode | undefined>(undefined)
   const talk = useRef<() => void>(() => {})
+  const enter = useRef<() => void>(() => {})
 
   useEffect(() => {
     const mode = new VoiceMode(window.updraft, {
       phase: setPhase,
-      level: setLevel,
+      level: value => setLevels(old => [...old.slice(1), value]),
       problem: setCaption,
       heard: said => {
         setCaption(`“${said}”`)
@@ -66,7 +85,8 @@ function Bar() {
     let mirror = initialView
     const take = (message: StateMessage) => {
       if (message.type === 'shortcut') {
-        talk.current()
+        if (message.action === 'talk') talk.current()
+        else enter.current()
         return
       }
       dispatch(message)
@@ -95,6 +115,7 @@ function Bar() {
   const next = upcoming(view)
   const running = busy(view)
   const waitingGo = active?.state === 'ready' && view.status === 'waiting-go'
+  const reviewing = active?.state === 'ready' && active.risk === 'review' && !waitingGo
   const said = saidLine(view, dismissed)
   const show = new Set(cardsToShow(view, dismissed))
 
@@ -129,6 +150,15 @@ function Bar() {
     void (mode.on ? mode.stop() : mode.start())
   }
   talk.current = toggleVoice
+  // Enter while a step waits: words typed go to Updraft (and cancel the step); an empty field means Go.
+  enter.current = () => {
+    if (text.trim()) {
+      window.updraft.tell(text.trim())
+      setText('')
+    } else if (active && active.state === 'ready' && active.risk !== 'low') {
+      window.updraft.go(active.id)
+    }
+  }
 
   const cards: ReactElement[] = []
   if (show.has('key')) {
@@ -172,17 +202,19 @@ function Bar() {
       )
     } else if (active && show.has('intent')) {
       cards.push(
-        <section key="intent" className={`card card-${active.state}${waitingGo ? ' card-needs-you' : ''}`} aria-live="polite">
+        <section key="intent" className={`card card-${active.state}${waitingGo || reviewing ? ' card-needs-you' : ''}`} aria-live="polite">
           <p className="card-line">
-            {waitingGo && <span className="dot dot-you" aria-hidden="true" />}
-            <b>{waitingGo ? 'Ready, waiting for your Go' : stateWord(active)}</b> {describe(active)}
+            {(waitingGo || reviewing) && <span className="dot dot-you" aria-hidden="true" />}
+            <b>{waitingGo ? 'Ready, waiting for your Go' : reviewing ? `Runs in ${Math.round(view.holdMs / 1000)} s` : stateWord(active)}</b> {describe(active)}
           </p>
           <p className="card-why">
-            {active.why}{next.length ? ` · then ${next.length} more` : ''}{waitingGo && active.riskWhy ? ` · waits because ${active.riskWhy}` : ''}
+            {active.why}{next.length ? ` · then ${next.length} more` : ''}{(waitingGo || reviewing) && active.riskWhy ? ` · ${waitingGo ? 'waits' : 'shown'} because ${active.riskWhy}` : ''}
           </p>
+          {reviewing && <span className="countdown" style={{ animationDuration: `${view.holdMs}ms` }} key={active.id} aria-hidden="true" />}
           {active.state === 'ready' && (
             <div className="card-row card-actions">
-              {waitingGo && <button type="button" className="button button-go" onClick={() => window.updraft.go(active.id)}>Go</button>}
+              {waitingGo && <button type="button" className="button button-go" onClick={() => window.updraft.go(active.id)} aria-label="Go (Enter)">Go · Enter</button>}
+              {reviewing && <button type="button" className="button button-go" onClick={() => window.updraft.go(active.id)} aria-label="Run now (Enter)">Run now · Enter</button>}
               {waitingGo && active.step.do === 'navigate' && <button type="button" className="button" onClick={() => window.updraft.go(active.id, true)}>Go, and allow this site</button>}
               <button type="button" className="button" onClick={() => window.updraft.cancel(active.id)} aria-label="Cancel this step (Esc)">Cancel · Esc</button>
             </div>
@@ -213,6 +245,7 @@ function Bar() {
           <span className="name">Updraft</span>
         </span>
         <label className="visually-hidden" htmlFor="say">Tell Updraft</label>
+        {listening && <Wave levels={levels} hearing={phase === 'hearing'} label={VOICE_WORDS[phase]} />}
         <input id="say" value={text} onChange={event => setText(event.target.value)} placeholder={placeholder} autoComplete="off" spellCheck={false} autoFocus />
         <button
           type="button"
@@ -221,7 +254,6 @@ function Bar() {
           aria-label={listening ? `Stop talking to Updraft (${TALK_KEYS})` : `Talk to Updraft (${TALK_KEYS})`}
           title={TALK_KEYS}
           onClick={toggleVoice}
-          style={listening ? { boxShadow: `0 0 0 ${Math.min(6, Math.round(level * 120))}px var(--agent-wash)` } : undefined}
         >
           {listening ? 'Talking' : 'Talk'}
         </button>

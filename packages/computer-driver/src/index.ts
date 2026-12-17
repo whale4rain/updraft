@@ -273,7 +273,21 @@ export function replacesValue(ref: string, last: Last): boolean {
  * The driver's steps for one intent step, in the window it was read from.
  * Exported for tests; `navigate` and `open` are handled by the driver itself.
  */
-export function computerSteps(step: Exclude<IntentStep, { do: 'wait' | 'navigate' | 'open' | 'focus' | 'run' }>, last: Last, primary: 'ctrl' | 'cmd' = 'ctrl'): ComputerStep[] {
+/**
+ * A screen point (the overlay's and the moment's frame) as a pixel of the
+ * front window's screenshot, which is where pointer input is aimed. A point
+ * outside that window cannot be reached through it.
+ */
+export function shotPoint(x: number, y: number, frame: WindowFrame): { x: number; y: number } {
+  const px = Math.round((x - frame.x) / frame.scale)
+  const py = Math.round((y - frame.y) / frame.scale)
+  if (px < 0 || py < 0 || px >= frame.shotWidth || py >= frame.shotHeight) {
+    throw new Error(`${Math.round(x)}, ${Math.round(y)} is outside the window in front; focus the window there first`)
+  }
+  return { x: px, y: py }
+}
+
+export function computerSteps(step: Exclude<IntentStep, { do: 'wait' | 'navigate' | 'open' | 'focus' | 'run' | 'look' }>, last: Last, primary: 'ctrl' | 'cmd' = 'ctrl'): ComputerStep[] {
   const windowId = last.windowId
   const enter = primary === 'cmd' ? 'return' : 'enter'
   const element = (ref: string): string => {
@@ -304,6 +318,9 @@ export function computerSteps(step: Exclude<IntentStep, { do: 'wait' | 'navigate
     case 'press': return [{ op: 'key', windowId, keys: chord(step.key, primary) }]
     case 'scroll': return [{ op: 'scroll', windowId, direction: step.deltaY >= 0 ? 'down' : 'up', amount: Math.max(1, Math.round(Math.abs(step.deltaY) / 120)), ...center(undefined) }]
     case 'back': return [{ op: 'key', windowId, keys: primary === 'cmd' ? ['cmd', '['] : ['alt', 'left'] }]
+    case 'click_at': return [{ op: 'click', windowId, ...shotPoint(step.x, step.y, last.frame), ...(step.right ? { button: 'right' as const } : {}), ...(step.double ? { count: 2 } : {}) }]
+    case 'move': return [{ op: 'hover', windowId, ...shotPoint(step.x, step.y, last.frame) }]
+    case 'drag': return [{ op: 'drag', windowId, from: shotPoint(step.x, step.y, last.frame), to: shotPoint(step.toX, step.toY, last.frame) }]
   }
 }
 

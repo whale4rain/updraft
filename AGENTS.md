@@ -21,8 +21,10 @@ cancel or override. The design is `docs/design/updraft-design.html`.
 - The person always wins: anything they do bumps the version clock, and an
   intent based on an older version never runs (`validateCommit`). Keep the
   replay check (`ranAfterHuman`) passing.
-- High-risk steps (send, pay, delete, secrets, new sites) wait for Go. The
-  model may raise a risk, never lower it.
+- High-risk steps (send, pay, delete, secrets, new sites) wait for Go. Shell
+  commands come in three tiers: reading runs, ordinary changes run after a
+  short review (cancel with Esc, run now with Enter), deleting, sending or
+  changing the system waits for Go. The model may raise a risk, never lower it.
 - Keep the model's prompt prefix stable between steps (cache); images age into
   words only in batches or at compaction.
 - TypeScript strict, no `any`, type assertions or lint-disable comments to get

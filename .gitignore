@@ -5,3 +5,4 @@ apps/desktop/out/
 coverage/
 .updraft/
 apps/desktop/smoke-shots/
+evals/gate/.run.bundle.mjs

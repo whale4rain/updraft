@@ -113,3 +113,51 @@ describe('desktop steps', () => {
     expect(focused).toEqual(['w2'])
   })
 })
+
+describe('points, looks, reviews and timings', () => {
+  it('reads the words under a point, so a risky click at a point still waits for Go', async () => {
+    const { page, watcher } = setup()
+    const model = new ScriptedModel([act('a1', [{ do: 'click_at', x: 30, y: 190, why: 'the red one' }]), done('d1', 'ok')])
+    const agent = new Updraft({ llm: model, driver: page, watcher, holdBaseMs: 0, surface: 'desktop' })
+    agent.tell('delete it')
+    await until(() => agent.status === 'waiting-go')
+    expect(agent.intents()[0]).toMatchObject({ risk: 'high', target: { label: 'Delete team', box: { x: 18, y: 178, width: 24, height: 24 } } })
+    agent.cancel()
+    await agent.idle()
+  })
+
+  it('runs a step under review by itself after a few seconds, or at once on Go', async () => {
+    const { page, watcher } = setup()
+    const ran: string[] = []
+    const commands: CommandRunner = { shell: 'bash on Linux', run: async command => { ran.push(command); return { code: 0, output: '' } } }
+    const model = new ScriptedModel([
+      act('a1', [{ do: 'run', command: 'mkdir notes', why: 'a folder' }]),
+      act('a2', [{ do: 'run', command: 'touch notes/a.md', why: 'a file' }]),
+      done('d1', 'ok'),
+    ])
+    const agent = new Updraft({ llm: model, driver: page, watcher, holdBaseMs: 0, surface: 'desktop', commands, reviewMs: 80 })
+    const timings: string[] = []
+    agent.on(event => { if (event.type === 'timing') timings.push(event.phase) })
+    agent.tell('make a notes folder')
+    await until(() => ran.length === 1)
+    expect(agent.intents()[0]).toMatchObject({ risk: 'review', state: 'done' })
+    await until(() => agent.intents().some(intent => intent.state === 'ready' && intent.step.do === 'run' && intent.step.command.startsWith('touch')))
+    agent.go(agent.intents().find(intent => intent.state === 'ready')!.id)
+    await agent.idle()
+    expect(ran).toEqual(['mkdir notes', 'touch notes/a.md'])
+    expect(timings).toEqual(expect.arrayContaining(['see', 'think', 'hold', 'command']))
+  })
+
+  it('sends a picture after a look, and says how the task went', async () => {
+    const { page, watcher } = setup()
+    const model = new ScriptedModel([act('a1', [{ do: 'look', why: 'check the canvas' }]), done('d1', 'ok')])
+    const agent = new Updraft({ llm: model, driver: page, watcher, holdBaseMs: 0, images: 'none' })
+    const tasks: LoopEvent[] = []
+    agent.on(event => { if (event.type === 'task') tasks.push(event) })
+    agent.tell('what is drawn there?')
+    await agent.idle()
+    expect(model.calls[1]!.at(-1)!.attachments).toHaveLength(1)
+    expect(tasks.map(event => event.type === 'task' ? event.phase : '')).toEqual(['start', 'end'])
+    expect(tasks[1]).toMatchObject({ outcome: 'done' })
+  })
+})

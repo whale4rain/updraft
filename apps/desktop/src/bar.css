@@ -48,3 +48,17 @@ body.bar { user-select: none; }
 .field { flex: 1; height: var(--control); border: 0; border-radius: 10px; padding: 0 10px; background: var(--surface-2); user-select: text; }
 
 .caption { margin: 0 14px; color: var(--soft); font-size: var(--text-sm); text-align: center; }
+
+/* The live microphone level while talking. */
+.wave { display: inline-flex; align-items: center; gap: 2px; height: 22px; flex: none; padding: 0 2px; }
+.wave-bar { width: 3px; height: 100%; border-radius: 2px; background: var(--soft); transform-origin: center; transition: transform 60ms linear; }
+.wave-hearing .wave-bar { background: var(--ink); }
+
+/* A review step runs by itself when this runs out. */
+.countdown { display: block; height: 3px; margin: 6px 0 0; border-radius: 2px; background: var(--agent); transform-origin: left; animation: countdown linear forwards; }
+@keyframes countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-bar { transition: none; }
+  .countdown { animation: none; }
+}

@@ -24,6 +24,7 @@
     "@tnega/voice-client": "workspace:*",
     "@updraft/commands": "workspace:*",
     "@updraft/computer-driver": "workspace:*",
+    "@updraft/report": "workspace:*",
     "@updraft/intent": "workspace:*",
     "@updraft/log": "workspace:*",
     "@updraft/loop": "workspace:*",

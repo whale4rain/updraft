@@ -35,8 +35,17 @@ through tnega's computer seam (Windows and macOS; install it once, or set
 `TNEGA_CUA_DRIVER`). The screen video uses the OS screen-capture permission;
 Updraft's own windows are left out of the capture on Windows and macOS.
 Besides the screen, Updraft can run a shell command (`run`) and read its
-output; commands that only read (`ls`, `git status`, `cat`…) run at once,
-anything that could change your computer or reads keys waits for your Go.
+output. Commands that only read (`ls`, `git status`, `cat`…) run at once;
+ordinary changes (`mkdir`, `git commit`, `npm install`) show for 3 seconds
+and then run (Esc cancels, Enter runs now); deleting, sending or changing the
+system, or reading keys, waits for your Go (Enter, or the Go button).
+
+Each task writes a report to the app's `reports` folder (or
+`UPDRAFT_REPORT_DIR`): where the time went (seeing the screen, the model,
+steps, commands, holds, waiting on you) with p50 and p90, the model's tokens,
+and every step with its outcome, as JSON and Markdown.
+The model's thinking is off; `UPDRAFT_THINKING=low` turns it on (see
+`docs/eval/2026-12-17-thinking`).
 
 ## How it works
 
@@ -49,6 +58,7 @@ anything that could change your computer or reads keys waits for your Go.
 | `packages/log` | the session's durable event log and a replay check |
 | `packages/model` | the one model: DeepSeek Flash at low effort |
 | `packages/computer-driver` | the loop's screen on your computer: the window in front as a tree, steps as real input (tnega `ctx.computer`) |
+| `packages/report` | a report per task: time per phase with p50/p90, model tokens, every step (JSON and Markdown) |
 | `packages/commands` | the `run` step: one shell command on your computer, its output and exit code (the guard decides what waits for Go) |
 | `packages/voice` | voice mode's decisions: which words are Go / Cancel / Stop, what to say out loud |
 | `packages/browser-driver` | the loop on a headless browser, for evals and tests only |

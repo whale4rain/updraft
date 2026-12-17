@@ -84,6 +84,9 @@ importers:
       '@updraft/model':
         specifier: workspace:*
         version: link:../../packages/model
+      '@updraft/report':
+        specifier: workspace:*
+        version: link:../../packages/report
       '@updraft/stream':
         specifier: workspace:*
         version: link:../../packages/stream
@@ -155,6 +158,9 @@ importers:
       '@updraft/model':
         specifier: workspace:*
         version: link:../packages/model
+      '@updraft/report':
+        specifier: workspace:*
+        version: link:../packages/report
       '@updraft/stream':
         specifier: workspace:*
         version: link:../packages/stream
@@ -261,6 +267,15 @@ importers:
       '@tnega/llm':
         specifier: workspace:*
         version: link:../../tnega/packages/llm
+
+  packages/report:
+    dependencies:
+      '@updraft/intent':
+        specifier: workspace:*
+        version: link:../intent
+      '@updraft/loop':
+        specifier: workspace:*
+        version: link:../loop
 
   packages/stream:
     dependencies:

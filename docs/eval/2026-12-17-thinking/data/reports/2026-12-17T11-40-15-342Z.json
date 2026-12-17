@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "task": "Start at https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements, open the page for the <details> element from that list, and report which boolean attribute makes its contents visible.",
+  "startedAt": "2026-12-17T11:40:15.342Z",
+  "outcome": "done",
+  "totalMs": 9073,
+  "agentMs": 9073,
+  "personMs": 0,
+  "firstActionMs": 1221,
+  "answer": "The <details> page on MDN says the boolean attribute `open` makes its contents visible. It's shown when the attribute is present and hidden when absent (the default); even `open=\"false\"` shows the contents because it's a boolean attribute.",
+  "phases": {
+    "see": {
+      "count": 5,
+      "totalMs": 2149,
+      "p50": 245,
+      "p90": 1074,
+      "max": 1074
+    },
+    "think": {
+      "count": 5,
+      "totalMs": 5205,
+      "p50": 1050,
+      "p90": 1229,
+      "max": 1229
+    },
+    "act": {
+      "count": 4,
+      "totalMs": 1182,
+      "p50": 308,
+      "p90": 483,
+      "max": 483
+    },
+    "hold": {
+      "count": 2,
+      "totalMs": 135,
+      "p50": 121,
+      "p90": 121,
+      "max": 121
+    }
+  },
+  "model": {
+    "calls": 5,
+    "promptTokens": 18405,
+    "cachedTokens": 13824,
+    "completionTokens": 355,
+    "ms": {
+      "count": 5,
+      "totalMs": 5205,
+      "p50": 1050,
+      "p90": 1229,
+      "max": 1229
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 308
+    },
+    {
+      "id": "i2",
+      "do": "type",
+      "what": "Type \"details\" in \"Filter sidebar\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 142,
+      "ranMs": 177
+    },
+    {
+      "id": "i3",
+      "do": "click",
+      "what": "Click \"< >\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 102,
+      "ranMs": 483
+    },
+    {
+      "id": "i4",
+      "do": "click",
+      "what": "Click \"heading\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 291,
+      "ranMs": 214
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 4,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "mdn-details",
+    "surface": "browser"
+  }
+}

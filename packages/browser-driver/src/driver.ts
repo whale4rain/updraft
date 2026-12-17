@@ -5,7 +5,7 @@ import type { ScreenDriver } from '@updraft/loop'
 import type { FrameSource } from '@updraft/stream'
 
 /** A step as the browser seam names it. */
-export function browserAction(step: Exclude<IntentStep, { do: 'wait' | 'run' }>): BrowserAction {
+export function browserAction(step: Exclude<IntentStep, { do: 'wait' | 'run' | 'look' }>): BrowserAction {
   switch (step.do) {
     case 'click': return { op: 'click', ref: step.ref, ...(step.double ? { doubleClick: true } : {}) }
     case 'hover': return { op: 'hover', ref: step.ref }
@@ -17,6 +17,9 @@ export function browserAction(step: Exclude<IntentStep, { do: 'wait' | 'run' }>)
     case 'back': return { op: 'back' }
     case 'open': throw new Error('a browser cannot open apps; use navigate')
     case 'focus': throw new Error('a browser has one page; there is no window to switch to')
+    case 'click_at':
+    case 'move':
+    case 'drag': throw new Error('use refs in a browser page; points are for the desktop')
   }
 }
 

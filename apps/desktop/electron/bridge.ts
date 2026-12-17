@@ -6,14 +6,16 @@ import type { LoopEvent, LoopStatus } from '@updraft/loop/types'
 export type LeaseOwner = 'none' | 'agent' | 'human'
 
 export type StateMessage =
-  | { type: 'hello'; status: LoopStatus; intents: Intent[]; lease: LeaseOwner; needsKey: boolean; voices: readonly string[]; screen?: ScreenProblem }
+  | { type: 'hello'; status: LoopStatus; intents: Intent[]; lease: LeaseOwner; needsKey: boolean; voices: readonly string[]; screen?: ScreenProblem; origin?: { x: number; y: number } }
   | { type: 'loop'; event: LoopEvent }
   | { type: 'lease'; owner: LeaseOwner }
   | { type: 'key'; needsKey: boolean }
   /** Where the bar is on the overlay, so the agent's cursor starts from it. */
   | { type: 'bar'; x: number; y: number }
+  /** Where the overlay window really is on its display (macOS keeps windows under the menu bar). */
+  | { type: 'overlay'; x: number; y: number }
   /** A global shortcut for the bar: start or stop talking. */
-  | { type: 'shortcut'; action: 'talk' }
+  | { type: 'shortcut'; action: 'talk' | 'enter' }
   /** Updraft cannot see the screen; `settings` says the OS has a page to allow it. */
   | ({ type: 'screen' } & ScreenProblem)
 

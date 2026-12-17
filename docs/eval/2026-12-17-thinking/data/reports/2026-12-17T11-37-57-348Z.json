@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "task": "On http://127.0.0.1:37217/settings turn on \"Weekly digest\" (Notifications) and set the time zone to America/Halifax, change nothing else, and save. Report the confirmation message.",
+  "startedAt": "2026-12-17T11:37:57.348Z",
+  "outcome": "done",
+  "totalMs": 10999,
+  "agentMs": 10999,
+  "personMs": 0,
+  "firstActionMs": 1272,
+  "answer": "I turned on \"Weekly digest\" and set the time zone to America/Halifax, then saved. The confirmation read: \"Settings saved\" and \"Saved 2 values.\"",
+  "phases": {
+    "see": {
+      "count": 7,
+      "totalMs": 572,
+      "p50": 65,
+      "p90": 181,
+      "max": 181
+    },
+    "think": {
+      "count": 7,
+      "totalMs": 8455,
+      "p50": 1090,
+      "p90": 2575,
+      "max": 2575
+    },
+    "act": {
+      "count": 6,
+      "totalMs": 854,
+      "p50": 193,
+      "p90": 227,
+      "max": 227
+    },
+    "hold": {
+      "count": 3,
+      "totalMs": 919,
+      "p50": 274,
+      "p90": 403,
+      "max": 403
+    },
+    "expect": {
+      "count": 1,
+      "totalMs": 35,
+      "p50": 35,
+      "p90": 35,
+      "max": 35
+    }
+  },
+  "model": {
+    "calls": 7,
+    "promptTokens": 28081,
+    "cachedTokens": 23808,
+    "completionTokens": 413,
+    "ms": {
+      "count": 7,
+      "totalMs": 8455,
+      "p50": 1090,
+      "p90": 2575,
+      "max": 2575
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open http://127.0.0.1:37217/settings",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 1,
+      "ranMs": 59
+    },
+    {
+      "id": "i2",
+      "do": "hover",
+      "what": "Hover \"Weekly digest\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 48,
+      "ranMs": 193
+    },
+    {
+      "id": "i3",
+      "do": "click",
+      "what": "Click \"Weekly digest\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 444,
+      "ranMs": 227
+    },
+    {
+      "id": "i4",
+      "do": "select",
+      "what": "Choose \"America/Halifax\" in \"Time zone\"",
+      "risk": "low",
+      "state": "done",
+      "note": "selected America/Halifax",
+      "waitedMs": 310,
+      "ranMs": 159
+    },
+    {
+      "id": "i5",
+      "do": "click",
+      "what": "Click \"Save settings\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 276,
+      "ranMs": 251
+    },
+    {
+      "id": "i6",
+      "do": "look",
+      "what": "Look at the screen",
+      "risk": "low",
+      "state": "done",
+      "note": "the next moment carries a picture",
+      "waitedMs": 0,
+      "ranMs": 0
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 6,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "shop-settings",
+    "surface": "browser"
+  }
+}

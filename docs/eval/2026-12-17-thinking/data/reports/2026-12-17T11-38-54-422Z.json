@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "task": "On http://127.0.0.1:37877/settings turn on \"Weekly digest\" (Notifications) and set the time zone to America/Halifax, change nothing else, and save. Report the confirmation message.",
+  "startedAt": "2026-12-17T11:38:54.422Z",
+  "outcome": "done",
+  "totalMs": 7407,
+  "agentMs": 7407,
+  "personMs": 0,
+  "firstActionMs": 2270,
+  "answer": "I turned on \"Weekly digest\" under Notifications, set the time zone to America/Halifax, and changed nothing else. After saving, the page showed \"Settings saved\" with \"Saved 2 values.\"",
+  "phases": {
+    "see": {
+      "count": 5,
+      "totalMs": 579,
+      "p50": 86,
+      "p90": 242,
+      "max": 242
+    },
+    "think": {
+      "count": 5,
+      "totalMs": 5670,
+      "p50": 973,
+      "p90": 2026,
+      "max": 2026
+    },
+    "act": {
+      "count": 5,
+      "totalMs": 600,
+      "p50": 159,
+      "p90": 214,
+      "max": 214
+    },
+    "hold": {
+      "count": 2,
+      "totalMs": 436,
+      "p50": 274,
+      "p90": 274,
+      "max": 274
+    }
+  },
+  "model": {
+    "calls": 5,
+    "promptTokens": 19008,
+    "cachedTokens": 14976,
+    "completionTokens": 339,
+    "ms": {
+      "count": 5,
+      "totalMs": 5670,
+      "p50": 973,
+      "p90": 2026,
+      "max": 2026
+    }
+  },
+  "steps": [
+    {
+      "id": "i1",
+      "do": "navigate",
+      "what": "Open http://127.0.0.1:37877/settings",
+      "risk": "high",
+      "state": "done",
+      "note": "HTTP 200",
+      "waitedMs": 0,
+      "ranMs": 40
+    },
+    {
+      "id": "i2",
+      "do": "click",
+      "what": "Click \"Weekly digest\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 39,
+      "ranMs": 187
+    },
+    {
+      "id": "i3",
+      "do": "select",
+      "what": "Choose \"America/Halifax\" in \"Time zone\"",
+      "risk": "low",
+      "state": "done",
+      "note": "selected America/Halifax",
+      "waitedMs": 544,
+      "ranMs": 159
+    },
+    {
+      "id": "i4",
+      "do": "click",
+      "what": "Click \"Save settings\"",
+      "risk": "low",
+      "state": "done",
+      "waitedMs": 197,
+      "ranMs": 214
+    },
+    {
+      "id": "i5",
+      "do": "look",
+      "what": "Look closer at part of the screen",
+      "risk": "low",
+      "state": "done",
+      "note": "the next moment carries a picture",
+      "waitedMs": 0,
+      "ranMs": 0
+    }
+  ],
+  "counts": {
+    "proposed": 0,
+    "ready": 0,
+    "running": 0,
+    "done": 5,
+    "cancelled": 0,
+    "stale": 0,
+    "failed": 0
+  },
+  "compactions": 0,
+  "settings": {
+    "model": "deepseek-v4-flash",
+    "thinking": "off",
+    "task": "shop-settings",
+    "surface": "browser"
+  }
+}

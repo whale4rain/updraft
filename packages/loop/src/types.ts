@@ -15,7 +15,7 @@ export interface ScreenDriver {
   /** The page as structured data: roles, names, refs and boxes. */
   tree(signal?: AbortSignal): Promise<BrowserTree>
   /** Perform one step; returns a short note (e.g. a navigation's status). */
-  act(step: Exclude<IntentStep, { do: 'wait' | 'run' }>, signal?: AbortSignal): Promise<{ note?: string }>
+  act(step: Exclude<IntentStep, { do: 'wait' | 'run' | 'look' }>, signal?: AbortSignal): Promise<{ note?: string }>
   /** The open windows, front first, on a screen that has several (a desktop). */
   windows?(signal?: AbortSignal): Promise<ScreenWindow[]>
 }
@@ -37,3 +37,10 @@ export type LoopEvent =
   | { type: 'moment'; v: number; t: number; text: string; image?: 'keyframe' | 'crop'; tokens?: number }
   | { type: 'usage'; promptTokens: number; cachedTokens: number; completionTokens: number; ms: number; contextTokens: number; window: number }
   | { type: 'compacted'; mode: 'background' | 'sync'; before: number; after: number; ms: number }
+  /** A run of the loop for the person's words: from their message to the last answer. */
+  | { type: 'task'; phase: 'start'; text: string }
+  | { type: 'task'; phase: 'end'; outcome: 'done' | 'stopped' | 'error'; ms: number }
+  /** Where time went: seeing the screen, the model, a step, a command, checking an expect, a hold, or waiting on the person. */
+  | { type: 'timing'; phase: TimingPhase; ms: number }
+
+export type TimingPhase = 'see' | 'think' | 'check' | 'act' | 'command' | 'expect' | 'hold' | 'person'
