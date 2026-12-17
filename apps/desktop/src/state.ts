@@ -1,7 +1,7 @@
 import type { Intent } from '@updraft/intent'
 
 import type { LoopEvent, LoopStatus } from '@updraft/loop/types'
-import type { LeaseOwner, StateMessage } from '../electron/bridge.js'
+import type { LeaseOwner, ScreenProblem, StateMessage } from '../electron/bridge.js'
 
 export type { LoopEvent, LoopStatus }
 
@@ -26,6 +26,8 @@ export interface View {
   needsKey: boolean
   /** Where the bar sits on the screen, where the agent's cursor rests. */
   bar?: { x: number; y: number }
+  /** Updraft cannot see the screen, and why. */
+  screen?: ScreenProblem
 }
 
 export const initialView: View = {
@@ -48,7 +50,9 @@ let nextLine = 0
 export function reduce(view: View, action: Action): View {
   switch (action.type) {
     case 'hello':
-      return { ...view, status: action.status, intents: action.intents.slice(-MAX_INTENTS), lease: action.lease, needsKey: action.needsKey }
+      return { ...view, status: action.status, intents: action.intents.slice(-MAX_INTENTS), lease: action.lease, needsKey: action.needsKey, ...(action.screen ? { screen: action.screen } : {}) }
+    case 'screen':
+      return { ...view, screen: { problem: action.problem, settings: action.settings } }
     case 'key':
       return { ...view, needsKey: action.needsKey }
     case 'bar':
@@ -128,4 +132,33 @@ const STATE_WORDS: Record<Intent['state'], string> = {
 
 export function stateWord(intent: Intent): string {
   return STATE_WORDS[intent.state]
+}
+
+export type CardKind = 'key' | 'screen' | 'said' | 'human' | 'intent' | 'error'
+
+function running(view: View): boolean {
+  return !['idle', 'done', 'error'].includes(view.status)
+}
+
+/** What Updraft said last that is still to be read: a question it waits on, or an answer not dismissed. */
+export function saidLine(view: View, dismissed: number): { line: Line; asking: boolean } | undefined {
+  const last = view.lines.at(-1)
+  if (last?.from !== 'agent') return undefined
+  if (view.status === 'asking') return { line: last, asking: true }
+  return !running(view) && last.id !== dismissed ? { line: last, asking: false } : undefined
+}
+
+/**
+ * The cards above the bar, top to bottom. An answer or a question is never
+ * pushed away by the note that the person has the computer: both show.
+ */
+export function cardsToShow(view: View, dismissed: number): CardKind[] {
+  if (view.needsKey) return ['key']
+  const cards: CardKind[] = []
+  if (view.screen) cards.push('screen')
+  if (saidLine(view, dismissed)) cards.push('said')
+  if ((view.lease === 'human' || view.status === 'paused') && running(view)) cards.push('human')
+  else if (activeIntent(view)) cards.push('intent')
+  if (view.status === 'error' && !view.screen) cards.push('error')
+  return cards
 }

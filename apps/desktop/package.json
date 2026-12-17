@@ -22,6 +22,7 @@
     "@tnega/speech": "workspace:*",
     "@tnega/speech-deepseek": "workspace:*",
     "@tnega/voice-client": "workspace:*",
+    "@updraft/commands": "workspace:*",
     "@updraft/computer-driver": "workspace:*",
     "@updraft/intent": "workspace:*",
     "@updraft/log": "workspace:*",

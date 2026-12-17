@@ -17,6 +17,10 @@ export type IntentStep =
   | { do: 'back' }
   /** Start or bring forward an app by its name (desktop only). */
   | { do: 'open'; app: string }
+  /** Bring an open window to the front by its ref from the window list, e.g. w12 (desktop only). */
+  | { do: 'focus'; window: string }
+  /** Run a shell command and read its output (desktop only). */
+  | { do: 'run'; command: string }
   | { do: 'wait'; ms: number }
 
 export type IntentState = 'proposed' | 'ready' | 'running' | 'done' | 'cancelled' | 'stale' | 'failed'
@@ -106,6 +110,24 @@ function originOf(url: string): string | undefined {
 /** Shells and terminals: starting one is never routine. */
 const SHELLS = /^(cmd|command prompt|powershell|pwsh|terminal|iterm2?|bash|zsh|sh|wt|windows terminal|regedit|registry editor)(\.exe)?$/iu
 
+/** Commands that only read: they run without Go. Anything else waits for it. */
+const READ_ONLY = /^(ls|dir|pwd|cd|echo|cat|type|head|tail|wc|grep|rg|findstr|which|where|whoami|hostname|uname|date|df|du|ps|tasklist|uptime|sw_vers|ver|stat|file|tree|get-childitem|get-content|get-process|get-location|git (status|log|diff|show))\b|^git (branch( (-a|-r|-v|-vv|--list))*|remote -v)$/iu
+/** What lets a read-only command do more: writing a file, chaining another, running a substitution. */
+const ESCAPES = /[>;&`]|\$\(|\|(?!\s*(grep|rg|head|tail|wc|sort|uniq|findstr|select-string|more|less)\b)/iu
+/** Options that make a reading command write, delete or run something. */
+/** Places that hold keys and passwords: reading them would send them to the model. */
+const SECRET_PLACES = /\.ssh\b|\.aws\b|\.gnupg\b|\.netrc\b|\.env\b|id_rsa|id_ed25519|credential|keychain|\.pem\b|\b(printenv|env|set)\b/iu
+const WRITING_FLAGS = /\s-(delete|exec|execdir|ok|fprint)\b|\s--output\b|\s-o\s/iu
+
+/** Whether a command only reads, so it may run without the person's Go. */
+export function readOnlyCommand(command: string): boolean {
+  const text = command.trim()
+  if (!text || text.includes('\n')) return false
+  if (ESCAPES.test(text) || WRITING_FLAGS.test(text)) return false
+  // `cd` alone reads nothing but is harmless; `find` reads too, but not with the flags above.
+  return READ_ONLY.test(text) || /^find\s/iu.test(text)
+}
+
 /**
  * Local rules, no model call: a step is high risk when its target's words
  * say it sends, pays or deletes, when it types into a secret field, or when it
@@ -121,6 +143,8 @@ export function guard(step: IntentStep, target: TargetRead | undefined, context:
     if (!known) return { risk: 'high', why: `opens a new site (${origin})` }
   }
   if (step.do === 'open' && SHELLS.test(step.app.trim())) return { risk: 'high', why: `starts ${step.app}, which can run anything` }
+  if (step.do === 'run' && !readOnlyCommand(step.command)) return { risk: 'high', why: 'runs a command that can change your computer' }
+  if (step.do === 'run' && (SECRET_WORDS.test(step.command) || SECRET_PLACES.test(step.command))) return { risk: 'high', why: 'the command touches a secret' }
   if ((step.do === 'click' || step.do === 'press') && RISKY_WORDS.test(label)) {
     return { risk: 'high', why: `"${label}" may send, pay or delete` }
   }
@@ -132,7 +156,7 @@ export function guard(step: IntentStep, target: TargetRead | undefined, context:
 
 /** How long a low-risk intent stays Ready before it runs: the cursor glide. */
 export function holdMs(step: IntentStep, from: { x: number; y: number } | undefined, box: Box | undefined, base = 250, max = 450): number {
-  if (step.do === 'wait' || step.do === 'scroll' || step.do === 'back' || step.do === 'navigate' || step.do === 'press' || step.do === 'open') return 0
+  if (step.do === 'wait' || step.do === 'scroll' || step.do === 'back' || step.do === 'navigate' || step.do === 'press' || step.do === 'open' || step.do === 'focus' || step.do === 'run') return 0
   if (!from || !box) return base
   const distance = Math.hypot(box.x + box.width / 2 - from.x, box.y + box.height / 2 - from.y)
   return Math.round(Math.min(max, base + distance / 8))
@@ -152,6 +176,8 @@ export function describe(intent: Pick<Intent, 'step' | 'target'>): string {
     case 'navigate': return `Open ${step.url}`
     case 'back': return 'Go back'
     case 'open': return `Open the app ${step.app}`
+    case 'focus': return `Switch to window ${step.window}`
+    case 'run': return `Run \`${clip(step.command, 60)}\``
     case 'wait': return `Wait ${Math.round(step.ms / 100) / 10} s`
   }
 }
@@ -194,6 +220,14 @@ export function parseStep(value: unknown): IntentStep | undefined {
       const app = get('app')
       // An app's name, never a path: a path could start any program on the disk.
       return typeof app === 'string' && app.trim().length > 0 && app.length <= 80 && !/[\\/]/u.test(app) ? { do: 'open', app: app.trim() } : undefined
+    }
+    case 'focus': {
+      const window = get('window')
+      return typeof window === 'string' && /^w\d+$/u.test(window) ? { do: 'focus', window } : undefined
+    }
+    case 'run': {
+      const command = get('command')
+      return typeof command === 'string' && command.trim().length > 0 && command.length <= 2_000 ? { do: 'run', command: command.trim() } : undefined
     }
     case 'wait': {
       const ms = Number(get('ms') ?? 1_000)

@@ -5,6 +5,7 @@ import { computerCua } from '@tnega/computer-cua'
 import { Context } from '@tnega/core'
 import { SpeechError } from '@tnega/speech'
 import { speechDeepSeek } from '@tnega/speech-deepseek'
+import { localCommands } from '@updraft/commands'
 import { computerDriver } from '@updraft/computer-driver'
 import { EventLog, redactRiskyText } from '@updraft/log'
 import { Updraft } from '@updraft/loop'
@@ -64,6 +65,8 @@ function keyedModel(apiKey: () => Promise<string | undefined>): LLMAdapter {
   }
 }
 
+const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }
+
 const SPEECH_WORDS: Record<string, string> = {
   'no-key': 'Add your DeepSeek key first.',
   'bad-key': 'DeepSeek refused the key.',
@@ -83,7 +86,7 @@ export interface RuntimeParts {
 export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts = {}): Promise<Runtime> {
   const ctx = new Context()
   // The driver process stops when its plugin is disposed.
-  const computerPlugin = parts.computer ? ctx.plugin(parts.computer) : ctx.plugin(computerCua, { observe: 'off' })
+  const computerPlugin = parts.computer ? ctx.plugin(parts.computer) : ctx.plugin(computerCua, { observe: 'off', delivery: 'foreground' })
   const speechPlugin = ctx.plugin(speechDeepSeek, { apiKey: options.apiKey })
   await computerPlugin
   await speechPlugin
@@ -114,6 +117,7 @@ export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts 
     llm: parts.llm ?? keyedModel(options.apiKey),
     driver: {
       tree: signal => driver.tree(signal),
+      windows: signal => driver.windows ? driver.windows(signal) : Promise.resolve([]),
       async act(step, signal) {
         inFlight += 1
         try {
@@ -126,6 +130,8 @@ export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts 
     },
     watcher,
     surface: 'desktop',
+    os: OS_NAMES[options.platform] ?? options.platform,
+    commands: localCommands({ platform: options.platform }),
     reasoningEffort: 'low',
     // One file per session; what was typed into a high-risk step never reaches it.
     log: new EventLog(join(options.logDir, `${new Date().toISOString().replace(/[:.]/gu, '-')}.jsonl`), { redact: redactRiskyText }),

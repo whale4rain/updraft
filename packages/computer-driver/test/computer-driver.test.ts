@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@tnega/core'
 import { ComputerService, type ComputerAction, type ComputerActionResult, type ComputerScreenshot, type ComputerTree, type ComputerTreeOptions, type ComputerWindow } from '@tnega/computer'
-import { ariaRole, chord, computerDriver, parseRows, toTree } from '../src/index.js'
+import { ariaRole, chord, computerDriver, computerSteps, parseRows, toScreen, toTree, windowFrame } from '../src/index.js'
 
 const MARKDOWN = [
   '- [0] Window "Team settings"',
@@ -119,5 +119,42 @@ describe('computer driver', () => {
     expect(chord('Control+Shift+ArrowLeft')).toEqual(['ctrl', 'shift', 'left'])
     expect(chord('ControlOrMeta+L', 'cmd')).toEqual(['cmd', 'l'])
     expect(chord('Escape')).toEqual(['esc'])
+    // macOS calls it Return; there Enter is the keypad key.
+    expect(chord('Enter', 'cmd')).toEqual(['return'])
+    expect(chord('Enter')).toEqual(['enter'])
+    const last = { windowId: 7, snapshotId: 's9', frame: windowFrame(WINDOW, MAP), shots: new Map(), roles: new Map([['e3', 'textbox']]) }
+    expect(computerSteps({ do: 'type', ref: 'e3', text: 'hi', submit: true }, last, 'cmd').at(-1)).toEqual({ op: 'key', windowId: 7, keys: ['return'] })
+  })
+
+  it('places boxes by the screenshot the driver measured, as on a Retina Mac', () => {
+    // An 800x600 point window captured at 2x, then capped: 1024x768 px for 800x600 points.
+    const mac: ComputerWindow = { ...WINDOW, bounds: { x: 100, y: 50, width: 800, height: 600 } }
+    const map = { display: { x: 0, y: 0, width: 1440, height: 900 } }
+    const read = { windowId: 7, app: 'Safari', title: 'Team', snapshotId: 's9', markdown: '- [5] AXButton "Save" @512,384 128x64', total: 1, returned: 1, truncated: false, frame: { width: 1024, height: 768 } }
+    const { tree } = toTree(read, mac, map)
+    const button = tree.nodes[0]
+    if (!button || typeof button === 'string') throw new Error('no button')
+    // Half the window across and down, 100x50 points: not 512 points in, as a 1:1 guess would say.
+    expect(button.box).toEqual({ x: 500, y: 350, width: 100, height: 50 })
+  })
+
+  it('cuts boxes to the window and the screen, and drops ones outside both', () => {
+    const frame = { x: 1300, y: 800, scale: 1, shotWidth: 400, shotHeight: 300 }
+    const display = { width: 1440, height: 900 }
+    // Past the window's own edge and the screen's: kept only where both overlap.
+    expect(toScreen({ x: 100, y: 50, width: 600, height: 400 }, frame, display)).toEqual({ x: 1400, y: 850, width: 40, height: 50 })
+    expect(toScreen({ x: -50, y: -50, width: 10, height: 10 }, frame, display)).toBeUndefined()
+    expect(toScreen({ x: 200, y: 200, width: 10, height: 10 }, frame, display)).toBeUndefined()
+  })
+
+  it('lists open windows without its own, and brings an opened app to the front', async () => {
+    const ctx = new Context()
+    const computer = new FakeComputer(ctx)
+    const driver = computerDriver({ computer, map: () => MAP, ownPids: () => new Set([99]) })
+    expect(await driver.windows?.()).toEqual([{ ref: 'w7', app: 'chrome.exe', title: 'Team', front: true }])
+    await driver.act({ do: 'focus', window: 'w7' })
+    await driver.act({ do: 'open', app: 'Chrome' })
+    expect(computer.performed).toEqual([{ op: 'focus', windowId: 7 }, { op: 'launch', app: 'Chrome' }, { op: 'focus', windowId: 7 }])
+    await expect(driver.act({ do: 'focus', window: 'w3' })).rejects.toThrow(/not open/)
   })
 })

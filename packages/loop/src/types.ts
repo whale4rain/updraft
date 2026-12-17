@@ -1,12 +1,30 @@
 import type { BrowserTree } from '@tnega/browser'
 import type { Intent, IntentStep } from '@updraft/intent'
 
+/** An open window the model can switch to, by its ref (`w12`). */
+export interface ScreenWindow {
+  ref: string
+  app: string
+  title: string
+  /** The window in front, whose controls the moment shows. */
+  front: boolean
+}
+
 /** What the loop needs from the screen it drives. */
 export interface ScreenDriver {
   /** The page as structured data: roles, names, refs and boxes. */
   tree(signal?: AbortSignal): Promise<BrowserTree>
   /** Perform one step; returns a short note (e.g. a navigation's status). */
-  act(step: Exclude<IntentStep, { do: 'wait' }>, signal?: AbortSignal): Promise<{ note?: string }>
+  act(step: Exclude<IntentStep, { do: 'wait' | 'run' }>, signal?: AbortSignal): Promise<{ note?: string }>
+  /** The open windows, front first, on a screen that has several (a desktop). */
+  windows?(signal?: AbortSignal): Promise<ScreenWindow[]>
+}
+
+/** Runs a shell command on the person's computer: the `run` step. */
+export interface CommandRunner {
+  /** The shell commands go to, for the prompt (e.g. `zsh on macOS`). */
+  readonly shell: string
+  run(command: string, options: { signal?: AbortSignal; timeoutMs: number }): Promise<{ code: number | null; output: string }>
 }
 
 export type LoopStatus = 'idle' | 'thinking' | 'acting' | 'paused' | 'waiting-go' | 'asking' | 'compacting' | 'done' | 'error'

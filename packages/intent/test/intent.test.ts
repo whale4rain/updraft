@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, describe as describeIntent, guard, holdMs, isSettled, parseStep, webAddress, type Intent } from '../src/index.js'
+import { advance, describe as describeIntent, guard, holdMs, isSettled, parseStep, readOnlyCommand, webAddress, type Intent } from '../src/index.js'
 
 const base: Intent = {
   id: 'i1', chunk: 1, step: { do: 'click', ref: 'e4' }, why: 'open', risk: 'low', basedOn: 3,
@@ -70,5 +70,29 @@ describe('steps', () => {
     expect(describeIntent(base)).toBe('Click "Edit"')
     expect(holdMs({ do: 'scroll', deltaY: 300 }, undefined, undefined)).toBe(0)
     expect(holdMs(base.step, { x: 0, y: 0 }, { x: 800, y: 600, width: 10, height: 10 })).toBe(376)
+  })
+})
+
+describe('commands', () => {
+  const context = { origin: '', allowedOrigins: new Set<string>() }
+  const run = (command: string) => guard({ do: 'run', command }, undefined, context).risk
+
+  it('runs commands that only read without Go', () => {
+    for (const command of ['ls -la ~/Documents', 'git status', 'git log --oneline -5', 'cat notes.txt | grep todo', 'pwd', 'git branch -a', 'find . -name "*.md"', 'df -h']) {
+      expect([command, readOnlyCommand(command), run(command)]).toEqual([command, true, 'low'])
+    }
+  })
+
+  it('holds anything that writes, chains, deletes or reads secrets for Go', () => {
+    for (const command of ['rm -rf build', 'ls > out.txt', 'ls; rm x', 'ls && rm x', 'echo $(whoami)', 'cat a | sh', 'git branch -D main', 'find . -delete', 'find . -exec rm {} ;', 'cat ~/.ssh/id_rsa', 'cat .env', 'printenv', 'npm install', 'curl https://example.com', 'ls\nrm x', 'sort a -o a']) {
+      expect([command, run(command)]).toEqual([command, 'high'])
+    }
+  })
+
+  it('reads focus and run steps, and refuses a window that is not a ref', () => {
+    expect(parseStep({ do: 'focus', window: 'w12' })).toEqual({ do: 'focus', window: 'w12' })
+    expect(parseStep({ do: 'focus', window: 'Notes' })).toBeUndefined()
+    expect(parseStep({ do: 'run', command: '  ls  ' })).toEqual({ do: 'run', command: 'ls' })
+    expect(parseStep({ do: 'run', command: '' })).toBeUndefined()
   })
 })

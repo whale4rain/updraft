@@ -18,6 +18,7 @@ import { startRuntime, type Runtime } from '../electron/runtime.js'
 const CDP = process.env.SMOKE_CDP ?? 'http://127.0.0.1:9333'
 const SHOTS = process.env.SMOKE_SHOTS ?? join(process.cwd(), 'smoke-shots')
 const TASK = process.env.SMOKE_TASK ?? 'Set the Webhooks endpoint URL to https://hooks.example.com/x, then send a test event.'
+const QUESTION = process.env.SMOKE_QUESTION ?? 'How many entries are in the /etc folder on this computer? Use a command, then just tell me the number.'
 const SHOT_MAX = 1024
 
 mkdirSync(SHOTS, { recursive: true })
@@ -78,7 +79,7 @@ class PageComputer extends ComputerService {
       const box = `@${Math.round(item.x * shrink)},${Math.round(item.y * shrink)} ${Math.round(item.width * shrink)}x${Math.round(item.height * shrink)}`
       return `  - [${item.index}] ${item.role} ${JSON.stringify(item.name)}${value} ${box}`
     })].join('\n')
-    return { windowId, app: 'chromium', title: await this.page.title(), snapshotId: `s${this.snapshot}`, markdown, total: this.elements.length, returned: this.elements.length, truncated: false }
+    return { windowId, app: 'chromium', title: await this.page.title(), snapshotId: `s${this.snapshot}`, markdown, frame: { width: Math.round(frame.width * shrink), height: Math.round(frame.height * shrink) }, total: this.elements.length, returned: this.elements.length, truncated: false }
   }
 
   private async step(step: ComputerStep): Promise<void> {
@@ -111,6 +112,7 @@ class PageComputer extends ComputerService {
       await this.step(action)
       return { note: `${action.op} done` }
     }
+    if (action.op === 'focus') return { note: 'chromium is in front', windowId: action.windowId }
     return { note: `${action.op} is not part of the smoke` }
   }
 }
@@ -138,6 +140,7 @@ runApp(async options => {
     setTimeout(() => { void shot(name) }, delay)
   }
   const started = Date.now()
+  let finished = 0
   agent.on(event => {
     const t = ((Date.now() - started) / 1000).toFixed(1)
     if (event.type === 'status') console.log(t, 'status', event.status, event.note ?? '')
@@ -159,9 +162,21 @@ runApp(async options => {
         if (ready) agent.go(ready.id)
       }, 2_500)
     }
-    if (event.type === 'status' && (event.status === 'done' || event.status === 'error')) {
+    if (event.type === 'status' && event.status === 'error') {
       take('4-done', 800)
       setTimeout(() => app.quit(), 2_000)
+    }
+    if (event.type === 'status' && event.status === 'done') {
+      finished += 1
+      if (finished === 1) {
+        take('4-done', 800)
+        // A question next: it must get an answer, even with the person on the mouse.
+        setTimeout(() => agent.tell(QUESTION), 2_500)
+      } else {
+        agent.humanInput('pointer')
+        take('6-answer-stays', 600)
+        setTimeout(() => app.quit(), 2_000)
+      }
     }
   })
   setTimeout(() => { void shot('1-idle') }, 2_500)

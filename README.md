@@ -21,8 +21,12 @@ pnpm updraft          # builds and starts the app
 
 The bar appears at the bottom of your screen. On first start it asks for
 your DeepSeek key (kept in the OS keychain), or set `DEEPSEEK_API_KEY`.
-`Ctrl+Shift+Space` (`Cmd+Shift+Space` on a Mac) brings the bar back after
-Hide. **Talk** turns on voice: speak a task, say "go" or "cancel" for a
+`Ctrl+Shift+Space` (`Cmd+Shift+Space` on a Mac) shows the bar, or hides it
+when it has the keyboard; Esc in the bar hides it too. `Alt+Shift+Space`
+(`Option+Shift+Space`) starts or stops talking. Change either in
+`shortcuts.json` in the app's data folder, e.g.
+`{ "toggle": "CommandOrControl+Shift+U", "talk": "CommandOrControl+Shift+J" }`
+(Cmd+T is left alone on purpose: every browser uses it). **Talk** turns on voice: speak a task, say "go" or "cancel" for a
 waiting step, "stop" to stop; Updraft says its answers and questions out
 loud, and stops talking when you talk over it.
 
@@ -30,6 +34,9 @@ It reads and drives apps with [cua-driver](https://cua.ai/docs/cua-driver)
 through tnega's computer seam (Windows and macOS; install it once, or set
 `TNEGA_CUA_DRIVER`). The screen video uses the OS screen-capture permission;
 Updraft's own windows are left out of the capture on Windows and macOS.
+Besides the screen, Updraft can run a shell command (`run`) and read its
+output; commands that only read (`ls`, `git status`, `cat`…) run at once,
+anything that could change your computer or reads keys waits for your Go.
 
 ## How it works
 
@@ -42,6 +49,7 @@ Updraft's own windows are left out of the capture on Windows and macOS.
 | `packages/log` | the session's durable event log and a replay check |
 | `packages/model` | the one model: DeepSeek Flash at low effort |
 | `packages/computer-driver` | the loop's screen on your computer: the window in front as a tree, steps as real input (tnega `ctx.computer`) |
+| `packages/commands` | the `run` step: one shell command on your computer, its output and exit code (the guard decides what waits for Go) |
 | `packages/voice` | voice mode's decisions: which words are Go / Cancel / Stop, what to say out loud |
 | `packages/browser-driver` | the loop on a headless browser, for evals and tests only |
 | `apps/desktop` | the app: the overlay, the floating bar, the screen video, voice (Electron) |

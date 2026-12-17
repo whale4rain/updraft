@@ -8,7 +8,7 @@ import { InputLease, VersionClock, validateCommit } from '@updraft/versions'
 import { DEFAULT_COMPACTION, cutPoint, estimateTokens, fold, summarize, type CompactionPolicy } from './compact.js'
 import { Eye, expectMet, type ImageMode, targetNow, targetRead, type Moment } from './observe.js'
 import { loopTools, systemPrompt, type Surface } from './prompt.js'
-import type { LoopEvent, LoopStatus, ScreenDriver } from './types.js'
+import type { CommandRunner, LoopEvent, LoopStatus, ScreenDriver } from './types.js'
 
 export interface UpdraftOptions {
   llm: LLMAdapter
@@ -38,6 +38,12 @@ export interface UpdraftOptions {
   compaction?: Partial<CompactionPolicy> | false
   /** A browser page (default) or the person's whole screen: picks the prompt and the steps offered. */
   surface?: Surface
+  /** The operating system, named in the prompt (desktop). */
+  os?: string
+  /** Shell commands for the `run` step (desktop); without it there is no `run`. */
+  commands?: CommandRunner
+  /** Longest a command may run, in ms. */
+  commandTimeoutMs?: number
 }
 
 interface PendingCompaction {
@@ -57,6 +63,9 @@ interface Waiting {
 
 /** Moments in a row with no change before the loop tells the model. */
 const QUIET_NUDGE = 3
+
+/** Characters of command output the model gets; the middle of longer output is cut. */
+const COMMAND_OUTPUT = 4_000
 
 const STOP_NOTE = 'not run: an earlier step in this batch stopped'
 
@@ -87,8 +96,9 @@ export class Updraft {
   private readonly _tools: ToolDefinition[]
 
   constructor(private readonly _options: UpdraftOptions) {
-    this.messages = [{ role: 'system', content: systemPrompt(_options.surface) }]
-    this._tools = loopTools(_options.surface)
+    const context = { ...(_options.os ? { os: _options.os } : {}), ...(_options.commands ? { shell: _options.commands.shell } : {}) }
+    this.messages = [{ role: 'system', content: systemPrompt(_options.surface, context) }]
+    this._tools = loopTools(_options.surface, context)
     this.clock = _options.clock ?? new VersionClock()
     this.lease = _options.lease ?? new InputLease()
     this.log = _options.log ?? new EventLog()
@@ -121,10 +131,21 @@ export class Updraft {
     this._write('human-message', { text: trimmed })
     this._emit({ type: 'you', text: trimmed })
     this._inbox.push(trimmed)
+    // A message after Stop is a new task, not part of the stopped one.
+    this._stopped = false
     for (const waiting of [...this._waiting.values()]) waiting.resolve('cancel', 'you sent a message')
     this._thinking?.abort(new Error('the person sent a message'))
     this._messageArrived?.()
-    this._running ??= this._drive().finally(() => { this._running = undefined })
+    this._kick()
+  }
+
+  /** Start the loop unless it runs; when it ends with words still waiting, it starts again. */
+  private _kick(): void {
+    if (this._running) return
+    this._running = this._drive().finally(() => {
+      this._running = undefined
+      if (this._inbox.length) this._kick()
+    })
   }
 
   /** The person used the mouse or keyboard on the screen. */
@@ -161,6 +182,8 @@ export class Updraft {
   stop(): void {
     if (!this._running) return
     this._stopped = true
+    // Words sent before Stop belong to what was stopped.
+    this._inbox.length = 0
     this.cancel()
     this._thinking?.abort(new Error('stopped'))
     this._messageArrived?.()
@@ -187,6 +210,7 @@ export class Updraft {
 
   private async _task(): Promise<void> {
     const maxSteps = this._options.maxSteps ?? 40
+    let nudged = false
     for (let step = 0; step < maxSteps && !this._stopped; step += 1) {
       if (this._inbox.length) await this._takeMessages()
       await this._compactAtBoundary()
@@ -202,22 +226,32 @@ export class Updraft {
         ...(calls.length ? { tool_calls: calls.map((call): ModelToolCall => ({ id: call.id, name: call.name, arguments: call.arguments })) } : {}),
       })
       if (!calls.length) {
-        if (completion.content?.trim()) this._emit({ type: 'say', text: completion.content.trim(), final: true })
+        const said = completion.content?.trim()
+        // An empty reply would leave the person with nothing: ask the model once for words.
+        if (!said && !nudged) {
+          nudged = true
+          this.messages.push({ role: 'user', content: 'You replied with nothing. Answer the person now: call done with the answer, ask a question, or act.' })
+          continue
+        }
+        this._emit({ type: 'say', text: said || 'I have no answer to that. Could you say it another way?', final: true })
         this._taskFinished = true
         return
       }
+      // Words the model wrote beside its steps are for the person too.
+      const aside = completion.content?.trim()
+      if (aside && !calls.some(call => call.name === 'done' || call.name === 'ask')) this._emit({ type: 'say', text: aside })
       let finished = false
       let acted = false
       const results: string[] = []
       for (const call of calls) {
         const args = record(call.arguments)
         if (call.name === 'done') {
-          const answer = String(args.answer ?? completion.content ?? 'Done.')
+          const answer = text(args.answer) || completion.content?.trim() || 'Done.'
           this._emit({ type: 'say', text: answer, final: true })
           results.push('Finished.')
           finished = true
         } else if (call.name === 'ask') {
-          const question = String(args.question ?? '')
+          const question = text(args.question) || completion.content?.trim() || 'What should I do next?'
           this._emit({ type: 'say', text: question })
           results.push('Asked the person; their answer follows.')
         } else if (call.name === 'act') {
@@ -492,7 +526,9 @@ export class Updraft {
       } catch (error) {
         this.lease.releaseAgent()
         this.clock.bump('agent', { note: `failed ${intent.id}` })
-        this._move(intent, 'failed', error instanceof Error ? error.message.split('\n')[0] ?? 'failed' : String(error))
+        // A command's output says why it failed; other errors keep their first line.
+        const message = error instanceof Error ? error.message : String(error)
+        this._move(intent, 'failed', intent.step.do === 'run' ? message : message.split('\n')[0] ?? 'failed')
         stopped = true
         continue
       }
@@ -528,8 +564,20 @@ export class Updraft {
       const change = await this._options.watcher.waitForChange(latest, { timeoutMs: step.ms })
       return change ? `the screen changed after ${((change.frame.t - latest.t) / 1000).toFixed(1)} s` : 'no change'
     }
+    if (step.do === 'run') return this._command(step.command)
     const result = await this._options.driver.act(step)
     return result.note
+  }
+
+  private async _command(command: string): Promise<string> {
+    const runner = this._options.commands
+    if (!runner) throw new Error('commands are not available here')
+    const result = await runner.run(command, { timeoutMs: this._options.commandTimeoutMs ?? 30_000 })
+    const output = result.output.trim()
+    const cut = output.length > COMMAND_OUTPUT ? `${output.slice(0, COMMAND_OUTPUT / 2)}\n…\n${output.slice(-COMMAND_OUTPUT / 2)}` : output
+    const code = result.code === null ? 'stopped (took too long)' : `exit ${result.code}`
+    if (result.code !== 0) throw new Error(`${code}${cut ? `\n${cut}` : ''}`)
+    return `${code}${cut ? `\n${cut}` : ', no output'}`
   }
 
   private async _expect(expect: string, timeoutMs = this._options.expectTimeoutMs ?? 1_500): Promise<boolean> {
@@ -601,6 +649,10 @@ function resultWords(intent: Intent): string {
     case 'failed': return `failed: ${intent.note ?? 'unknown error'}`
     default: return intent.state
   }
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
 }
 
 function record(value: unknown): Record<string, unknown> {

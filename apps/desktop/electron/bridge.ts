@@ -6,12 +6,22 @@ import type { LoopEvent, LoopStatus } from '@updraft/loop/types'
 export type LeaseOwner = 'none' | 'agent' | 'human'
 
 export type StateMessage =
-  | { type: 'hello'; status: LoopStatus; intents: Intent[]; lease: LeaseOwner; needsKey: boolean; voices: readonly string[] }
+  | { type: 'hello'; status: LoopStatus; intents: Intent[]; lease: LeaseOwner; needsKey: boolean; voices: readonly string[]; screen?: ScreenProblem }
   | { type: 'loop'; event: LoopEvent }
   | { type: 'lease'; owner: LeaseOwner }
   | { type: 'key'; needsKey: boolean }
   /** Where the bar is on the overlay, so the agent's cursor starts from it. */
   | { type: 'bar'; x: number; y: number }
+  /** A global shortcut for the bar: start or stop talking. */
+  | { type: 'shortcut'; action: 'talk' }
+  /** Updraft cannot see the screen; `settings` says the OS has a page to allow it. */
+  | ({ type: 'screen' } & ScreenProblem)
+
+export interface ScreenProblem {
+  problem: string
+  /** The OS has a settings page to allow screen recording (macOS). */
+  settings: boolean
+}
 
 export type SpeechMessage =
   | { id: string; type: 'audio'; rate: number; data: Uint8Array }
@@ -34,6 +44,8 @@ export interface UpdraftBridge {
   setKey(key: string): Promise<boolean>
   /** Show the key card again, to replace a wrong or revoked key. */
   changeKey(): void
+  /** Open the OS page that allows screen recording (macOS). */
+  openScreenSettings(): void
   transcribe(wav: Uint8Array): Promise<{ text?: string; error?: string }>
   /** Start saying `text`; its audio arrives on `onSpeech` under the returned id. */
   speak(text: string): Promise<string>
@@ -58,6 +70,7 @@ export const CHANNELS = {
   quit: 'updraft:quit',
   setKey: 'updraft:set-key',
   changeKey: 'updraft:change-key',
+  openScreenSettings: 'updraft:open-screen-settings',
   transcribe: 'updraft:transcribe',
   speak: 'updraft:speak',
   stopSpeaking: 'updraft:stop-speaking',

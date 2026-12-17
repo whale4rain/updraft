@@ -3,7 +3,7 @@ import { lines, pageView, type ViewBasis } from '@tnega/tool-browser/view'
 import type { ModelAttachment } from '@tnega/session'
 import { cropFrame, diffFrames, frameSize, scaleFrame, type Frame, type Watcher } from '@updraft/stream'
 import type { Box, TargetNow, TargetRead, VersionClock } from '@updraft/versions'
-import type { ScreenDriver } from './types.js'
+import type { ScreenDriver, ScreenWindow } from './types.js'
 
 /** Width of a whole-screen image sent to the model (~260 tokens at 640×400). */
 export const KEYFRAME_WIDTH = 640
@@ -43,6 +43,7 @@ export class Eye {
   private _basis: ViewBasis | undefined
   private _shown: Frame | undefined
   private _tree: BrowserTree | undefined
+  private _windows: string | undefined
 
   constructor(
     private readonly _driver: ScreenDriver,
@@ -50,6 +51,20 @@ export class Eye {
     private readonly _clock: VersionClock,
     private readonly _images: ImageMode = 'changes',
   ) {}
+
+  /** The open windows, only when they changed since the model last saw them. */
+  private async _windowLine(signal?: AbortSignal): Promise<string> {
+    if (!this._driver.windows) return ''
+    let line: string
+    try {
+      line = windowLine(await this._driver.windows(signal))
+    } catch {
+      return ''
+    }
+    if (line === this._windows) return ''
+    this._windows = line
+    return line
+  }
 
   /** The tree of the last moment, for resolving refs. */
   get tree(): BrowserTree | undefined {
@@ -60,11 +75,13 @@ export class Eye {
   reset(): void {
     this._basis = undefined
     this._shown = undefined
+    this._windows = undefined
   }
 
   async moment(options: { keyframe?: boolean; picture?: boolean; signal?: AbortSignal; note?: string } = {}): Promise<Moment> {
     const frame = await this._watcher.settle(options.signal ? { signal: options.signal } : {})
     const tree = await this._driver.tree(options.signal)
+    const windows = await this._windowLine(options.signal)
     const urlChanged = this._basis !== undefined && this._basis.url !== tree.url
     const view = pageView(tree, urlChanged ? undefined : this._basis)
     this._basis = view.basis
@@ -97,9 +114,18 @@ export class Eye {
       if (image) this._shown = frame
     }
     const head = `Moment t+${(t / 1000).toFixed(1)}s · v${v}${options.note ? ` · ${options.note}` : ''}`
-    const text = [head, view.text, imageNote].filter(Boolean).join('\n')
+    const text = [head, windows, view.text, imageNote].filter(Boolean).join('\n')
     return { v, t, text, ...(image ? { image } : {}), attachments, tree, ...(frame ? { frame } : {}) }
   }
+}
+
+/** Most windows listed; the rest are counted. */
+const MAX_WINDOWS = 12
+
+function windowLine(windows: readonly ScreenWindow[]): string {
+  const shown = windows.slice(0, MAX_WINDOWS).map(window => `[${window.ref}] ${window.app} "${window.title.slice(0, 60)}"${window.front ? ' (front)' : ''}`)
+  const more = windows.length > MAX_WINDOWS ? ` and ${windows.length - MAX_WINDOWS} more` : ''
+  return windows.length ? `Open windows: ${shown.join(' · ')}${more}` : 'Open windows: none'
 }
 
 function toCss(box: Box, scale: number): Box {

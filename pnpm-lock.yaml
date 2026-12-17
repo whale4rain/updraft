@@ -66,6 +66,9 @@ importers:
       '@tnega/voice-client':
         specifier: workspace:*
         version: link:../../tnega/packages/voice/voice-client
+      '@updraft/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
       '@updraft/computer-driver':
         specifier: workspace:*
         version: link:../../packages/computer-driver
@@ -186,6 +189,12 @@ importers:
       '@tnega/session':
         specifier: workspace:*
         version: link:../../tnega/packages/session
+
+  packages/commands:
+    dependencies:
+      '@updraft/loop':
+        specifier: workspace:*
+        version: link:../loop
 
   packages/computer-driver:
     dependencies:

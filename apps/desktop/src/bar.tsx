@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { describe } from '@updraft/intent'
 import { spokenLine, voiceCommand } from '@updraft/voice'
 import type { StateMessage } from '../electron/bridge.js'
-import { activeIntent, initialView, reduce, stateWord, statusWords, upcoming, type View } from './state.js'
+import { activeIntent, cardsToShow, initialView, reduce, saidLine, stateWord, statusWords, upcoming, type View } from './state.js'
 import { VoiceMode, type VoicePhase } from './voice.js'
 import './bar.css'
 
@@ -15,6 +15,10 @@ const VOICE_WORDS: Record<VoicePhase, string> = {
   thinking: 'Got it',
   speaking: 'Speaking',
 }
+
+const MAC = /Mac/u.test(navigator.userAgent)
+const TOGGLE_KEYS = MAC ? 'Cmd+Shift+Space' : 'Ctrl+Shift+Space'
+const TALK_KEYS = MAC ? 'Option+Shift+Space' : 'Alt+Shift+Space'
 
 function busy(view: View): boolean {
   return !['idle', 'done', 'error'].includes(view.status)
@@ -38,6 +42,7 @@ function Bar() {
   const viewRef = useRef(view)
   viewRef.current = view
   const voice = useRef<VoiceMode | undefined>(undefined)
+  const talk = useRef<() => void>(() => {})
 
   useEffect(() => {
     const mode = new VoiceMode(window.updraft, {
@@ -60,6 +65,10 @@ function Bar() {
     // A mirror of the view that is current the moment a message arrives, before React renders.
     let mirror = initialView
     const take = (message: StateMessage) => {
+      if (message.type === 'shortcut') {
+        talk.current()
+        return
+      }
       dispatch(message)
       mirror = reduce(mirror, message)
       if (message.type !== 'loop' || !mode.on) return
@@ -86,17 +95,16 @@ function Bar() {
   const next = upcoming(view)
   const running = busy(view)
   const waitingGo = active?.state === 'ready' && view.status === 'waiting-go'
-  const lastLine = view.lines.at(-1)
-  const answer = !running && lastLine?.from === 'agent' && lastLine.id !== dismissed ? lastLine : undefined
-  const asking = view.status === 'asking' && lastLine?.from === 'agent' ? lastLine : undefined
+  const said = saidLine(view, dismissed)
+  const show = new Set(cardsToShow(view, dismissed))
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (active?.state === 'ready') {
-        window.updraft.cancel(active.id)
-        event.preventDefault()
-      }
+      event.preventDefault()
+      // Esc cancels the step that is Ready; with nothing Ready it puts the bar away.
+      if (active?.state === 'ready') window.updraft.cancel(active.id)
+      else window.updraft.hide()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -120,11 +128,12 @@ function Bar() {
     setCaption('')
     void (mode.on ? mode.stop() : mode.start())
   }
+  talk.current = toggleVoice
 
-  let card: ReactElement | undefined
-  if (view.needsKey) {
-    card = (
-      <form className="card" onSubmit={event => { void saveKey(event) }}>
+  const cards: ReactElement[] = []
+  if (show.has('key')) {
+    cards.push(
+      <form key="key" className="card" onSubmit={event => { void saveKey(event) }}>
         <p className="card-line"><b>Add your DeepSeek key</b> to start. It stays on this computer, in its keychain.</p>
         <div className="card-row">
           <label className="visually-hidden" htmlFor="key">DeepSeek key</label>
@@ -133,49 +142,62 @@ function Bar() {
           {view.status === 'error' && <button type="button" className="button" onClick={() => dispatch({ type: 'key', needsKey: false })}>Not now</button>}
         </div>
         {keyProblem && <p className="card-why">{keyProblem}</p>}
-      </form>
+      </form>,
     )
-  } else if (view.lease === 'human' || view.status === 'paused') {
-    card = (
-      <section className="card" aria-live="polite">
-        <p className="card-line"><b>You have the computer.</b> Updraft waits until you stop for two seconds.</p>
-        <div className="card-row card-actions"><button type="button" className="button" onClick={() => window.updraft.resume()}>Go on now</button></div>
-      </section>
-    )
-  } else if (active) {
-    card = (
-      <section className={`card card-${active.state}${waitingGo ? ' card-needs-you' : ''}`} aria-live="polite">
-        <p className="card-line">
-          {waitingGo && <span className="dot dot-you" aria-hidden="true" />}
-          <b>{waitingGo ? 'Ready, waiting for your Go' : stateWord(active)}</b> {describe(active)}
-        </p>
-        <p className="card-why">
-          {active.why}{next.length ? ` · then ${next.length} more` : ''}{waitingGo && active.riskWhy ? ` · waits because ${active.riskWhy}` : ''}
-        </p>
-        {active.state === 'ready' && (
-          <div className="card-row card-actions">
-            {waitingGo && <button type="button" className="button button-go" onClick={() => window.updraft.go(active.id)}>Go</button>}
-            {waitingGo && active.step.do === 'navigate' && <button type="button" className="button" onClick={() => window.updraft.go(active.id, true)}>Go, and allow this site</button>}
-            <button type="button" className="button" onClick={() => window.updraft.cancel(active.id)} aria-label="Cancel this step (Esc)">Cancel · Esc</button>
-          </div>
-        )}
-      </section>
-    )
-  } else if (asking ?? answer) {
-    const line = asking ?? answer
-    card = (
-      <section className={`card${asking ? ' card-needs-you' : ''}`} aria-live="polite">
-        <p className="card-line">{asking && <span className="dot dot-you" aria-hidden="true" />}{line?.text}</p>
-        {!asking && line && <div className="card-row card-actions"><button type="button" className="button" onClick={() => setDismissed(line.id)}>Dismiss</button></div>}
-      </section>
-    )
-  } else if (view.status === 'error') {
-    card = (
-      <section className="card card-needs-you" aria-live="polite">
-        <p className="card-line"><span className="dot dot-you" aria-hidden="true" />{statusWords(view)}</p>
-        <div className="card-row card-actions"><button type="button" className="button" onClick={() => window.updraft.changeKey()}>Change DeepSeek key</button></div>
-      </section>
-    )
+  } else {
+    if (view.screen && show.has('screen')) {
+      cards.push(
+        <section key="screen" className="card card-needs-you" aria-live="polite">
+          <p className="card-line"><span className="dot dot-you" aria-hidden="true" />{view.screen.problem}</p>
+          {view.screen.settings && <div className="card-row card-actions"><button type="button" className="button" onClick={() => window.updraft.openScreenSettings()}>Open System Settings</button></div>}
+        </section>,
+      )
+    }
+    // What Updraft said or asked stays on screen while the person uses the computer.
+    if (said && show.has('said')) {
+      const { line, asking } = said
+      cards.push(
+        <section key="said" className={`card${asking ? ' card-needs-you' : ''}`} aria-live="polite">
+          <p className="card-line">{asking && <span className="dot dot-you" aria-hidden="true" />}{line.text}</p>
+          {!asking && <div className="card-row card-actions"><button type="button" className="button" onClick={() => setDismissed(line.id)}>Dismiss</button></div>}
+        </section>,
+      )
+    }
+    if (show.has('human')) {
+      cards.push(
+        <section key="human" className="card" aria-live="polite">
+          <p className="card-line"><b>You have the computer.</b> Updraft waits until you stop for two seconds.</p>
+          <div className="card-row card-actions"><button type="button" className="button" onClick={() => window.updraft.resume()}>Go on now</button></div>
+        </section>,
+      )
+    } else if (active && show.has('intent')) {
+      cards.push(
+        <section key="intent" className={`card card-${active.state}${waitingGo ? ' card-needs-you' : ''}`} aria-live="polite">
+          <p className="card-line">
+            {waitingGo && <span className="dot dot-you" aria-hidden="true" />}
+            <b>{waitingGo ? 'Ready, waiting for your Go' : stateWord(active)}</b> {describe(active)}
+          </p>
+          <p className="card-why">
+            {active.why}{next.length ? ` · then ${next.length} more` : ''}{waitingGo && active.riskWhy ? ` · waits because ${active.riskWhy}` : ''}
+          </p>
+          {active.state === 'ready' && (
+            <div className="card-row card-actions">
+              {waitingGo && <button type="button" className="button button-go" onClick={() => window.updraft.go(active.id)}>Go</button>}
+              {waitingGo && active.step.do === 'navigate' && <button type="button" className="button" onClick={() => window.updraft.go(active.id, true)}>Go, and allow this site</button>}
+              <button type="button" className="button" onClick={() => window.updraft.cancel(active.id)} aria-label="Cancel this step (Esc)">Cancel · Esc</button>
+            </div>
+          )}
+        </section>,
+      )
+    }
+    if (show.has('error')) {
+      cards.push(
+        <section key="error" className="card card-needs-you" aria-live="polite">
+          <p className="card-line"><span className="dot dot-you" aria-hidden="true" />{statusWords(view)}</p>
+          <div className="card-row card-actions"><button type="button" className="button" onClick={() => window.updraft.changeKey()}>Change DeepSeek key</button></div>
+        </section>,
+      )
+    }
   }
 
   const listening = phase !== 'off'
@@ -183,7 +205,7 @@ function Bar() {
 
   return (
     <div className="wrap" ref={wrap}>
-      {card}
+      {cards}
       {listening && caption && <p className="caption" aria-live="polite">{caption}</p>}
       <form className="pill" onSubmit={send}>
         <span className="grip" title="Drag to move Updraft">
@@ -196,7 +218,8 @@ function Bar() {
           type="button"
           className={`button button-talk${listening ? ' button-on' : ''}`}
           aria-pressed={listening}
-          aria-label={listening ? 'Stop talking to Updraft' : 'Talk to Updraft'}
+          aria-label={listening ? `Stop talking to Updraft (${TALK_KEYS})` : `Talk to Updraft (${TALK_KEYS})`}
+          title={TALK_KEYS}
           onClick={toggleVoice}
           style={listening ? { boxShadow: `0 0 0 ${Math.min(6, Math.round(level * 120))}px var(--agent-wash)` } : undefined}
         >
@@ -205,7 +228,7 @@ function Bar() {
         {running
           ? <button type="button" className="button button-stop" onClick={() => window.updraft.stop()}>Stop</button>
           : <button type="submit" className="button button-go" disabled={!text.trim()}>Send</button>}
-        <button type="button" className="button button-quiet" onClick={() => window.updraft.hide()} aria-label="Hide Updraft (Ctrl+Shift+Space brings it back)">Hide</button>
+        <button type="button" className="button button-quiet" onClick={() => window.updraft.hide()} aria-label={`Hide Updraft (Esc; ${TOGGLE_KEYS} brings it back)`} title={`Esc · ${TOGGLE_KEYS}`}>Hide</button>
       </form>
     </div>
   )

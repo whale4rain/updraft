@@ -1,7 +1,7 @@
 import type { BrowserBox, BrowserTree, BrowserTreeChild, BrowserTreeNode } from '@tnega/browser'
 import type { ComputerService, ComputerStep, ComputerTree, ComputerWindow } from '@tnega/computer'
 import { webAddress, type IntentStep } from '@updraft/intent'
-import type { ScreenDriver } from '@updraft/loop'
+import type { ScreenDriver, ScreenWindow } from '@updraft/loop'
 
 /**
  * The loop's screen on the person's own computer, through tnega's computer
@@ -100,12 +100,18 @@ export interface WindowFrame {
   shotHeight: number
 }
 
-export function windowFrame(window: ComputerWindow, map: ScreenMap, shotMax = 1024): WindowFrame {
+/**
+ * `shot` is the size of the screenshot the boxes were measured in, as the
+ * driver reports it. Without it the size is guessed from the window's bounds,
+ * which is wrong on Retina (captured at 2x): boxes would land too far right and
+ * down, and too big.
+ */
+export function windowFrame(window: ComputerWindow, map: ScreenMap, shotMax = 1024, shot?: { width: number; height: number }): WindowFrame {
   const toPoints = map.toPoints ?? ((value: number) => value)
   const { width, height } = window.bounds
   const shrink = Math.min(1, shotMax / Math.max(1, width, height))
-  const shotWidth = Math.max(1, Math.round(width * shrink))
-  const shotHeight = Math.max(1, Math.round(height * shrink))
+  const shotWidth = shot && shot.width > 0 ? shot.width : Math.max(1, Math.round(width * shrink))
+  const shotHeight = shot && shot.height > 0 ? shot.height : Math.max(1, Math.round(height * shrink))
   return {
     x: toPoints(window.bounds.x) - map.display.x,
     y: toPoints(window.bounds.y) - map.display.y,
@@ -115,13 +121,29 @@ export function windowFrame(window: ComputerWindow, map: ScreenMap, shotMax = 10
   }
 }
 
-function toScreen(box: BrowserBox, frame: WindowFrame): BrowserBox {
-  return {
-    x: Math.round(frame.x + box.x * frame.scale),
-    y: Math.round(frame.y + box.y * frame.scale),
-    width: Math.round(box.width * frame.scale),
-    height: Math.round(box.height * frame.scale),
+/**
+ * A screenshot box in screen points, cut to the window and the display: a box
+ * the driver reports outside them (an off-screen row, a scrolled-away item)
+ * is no place to aim at, and the overlay must never draw past the screen.
+ * Undefined when nothing of it is left.
+ */
+export function toScreen(box: BrowserBox, frame: WindowFrame, display?: { width: number; height: number }): BrowserBox | undefined {
+  const x1 = Math.max(0, box.x) * frame.scale
+  const y1 = Math.max(0, box.y) * frame.scale
+  const x2 = Math.min(frame.shotWidth, box.x + box.width) * frame.scale
+  const y2 = Math.min(frame.shotHeight, box.y + box.height) * frame.scale
+  let left = frame.x + x1
+  let top = frame.y + y1
+  let right = frame.x + x2
+  let bottom = frame.y + y2
+  if (display) {
+    left = Math.max(0, left)
+    top = Math.max(0, top)
+    right = Math.min(display.width, right)
+    bottom = Math.min(display.height, bottom)
   }
+  if (right - left < 1 || bottom - top < 1) return undefined
+  return { x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top) }
 }
 
 /**
@@ -155,7 +177,12 @@ function addressOf(rows: readonly Row[]): string | undefined {
  * act on, boxes in screen points.
  */
 export function toTree(read: ComputerTree, window: ComputerWindow, map: ScreenMap, shotMax = 1024): { tree: BrowserTree; frame: WindowFrame } {
-  const frame = windowFrame(window, map, shotMax)
+  const frame = windowFrame(window, map, shotMax, read.frame)
+  const display = { width: map.display.width, height: map.display.height }
+  const place = (shot: BrowserBox | undefined): { box?: BrowserBox } => {
+    const box = shot ? toScreen(shot, frame, display) : undefined
+    return box ? { box } : {}
+  }
   const rows = parseRows(read.markdown)
   const root: BrowserTreeNode[] = []
   const stack: Array<{ depth: number; node: BrowserTreeNode }> = []
@@ -170,7 +197,7 @@ export function toTree(read: ComputerTree, window: ComputerWindow, map: ScreenMa
       continue
     }
     if (row.role === 'text') {
-      if (row.name ?? row.value) siblings.push({ role: 'paragraph', name: row.name ?? row.value ?? '', ...(row.shot ? { box: toScreen(row.shot, frame) } : {}), children: [] })
+      if (row.name ?? row.value) siblings.push({ role: 'paragraph', name: row.name ?? row.value ?? '', ...place(row.shot), children: [] })
       continue
     }
     const node: BrowserTreeNode = {
@@ -178,7 +205,7 @@ export function toTree(read: ComputerTree, window: ComputerWindow, map: ScreenMa
       ...(row.name ? { name: row.name } : {}),
       ...(row.index !== undefined ? { ref: `e${row.index}` } : {}),
       ...(row.value ? { value: row.value } : {}),
-      ...(row.shot ? { box: toScreen(row.shot, frame) } : {}),
+      ...place(row.shot),
       children: [],
     }
     siblings.push(node)
@@ -211,6 +238,8 @@ export function chord(key: string, primary: 'ctrl' | 'cmd' = 'ctrl'): string[] {
     if (lower === 'arrowup') return 'up'
     if (lower === 'arrowdown') return 'down'
     if (lower === 'escape') return 'esc'
+    // macOS names the key Return; Enter is the keypad key there.
+    if (lower === 'enter' || lower === 'return') return primary === 'cmd' ? 'return' : 'enter'
     return lower
   })
 }
@@ -244,8 +273,9 @@ export function replacesValue(ref: string, last: Last): boolean {
  * The driver's steps for one intent step, in the window it was read from.
  * Exported for tests; `navigate` and `open` are handled by the driver itself.
  */
-export function computerSteps(step: Exclude<IntentStep, { do: 'wait' | 'navigate' | 'open' }>, last: Last, primary: 'ctrl' | 'cmd' = 'ctrl'): ComputerStep[] {
+export function computerSteps(step: Exclude<IntentStep, { do: 'wait' | 'navigate' | 'open' | 'focus' | 'run' }>, last: Last, primary: 'ctrl' | 'cmd' = 'ctrl'): ComputerStep[] {
   const windowId = last.windowId
+  const enter = primary === 'cmd' ? 'return' : 'enter'
   const element = (ref: string): string => {
     const index = /^e(\d+)$/u.exec(ref)?.[1]
     if (index === undefined) throw new Error(`unknown ref ${ref}`)
@@ -264,17 +294,22 @@ export function computerSteps(step: Exclude<IntentStep, { do: 'wait' | 'navigate
       // A one-line field's value is replaced, as in the browser; a document is typed into at the caret.
       ...(replacesValue(step.ref, last) ? [{ op: 'key' as const, windowId, keys: [primary, 'a'] }] : []),
       { op: 'type', windowId, text: step.text },
-      ...(step.submit ? [{ op: 'key' as const, windowId, keys: ['enter'] }] : []),
+      ...(step.submit ? [{ op: 'key' as const, windowId, keys: [enter] }] : []),
     ]
     case 'select': return [
       { op: 'click', windowId, element: element(step.ref) },
       { op: 'type', windowId, text: step.values[0] ?? '' },
-      { op: 'key', windowId, keys: ['enter'] },
+      { op: 'key', windowId, keys: [enter] },
     ]
     case 'press': return [{ op: 'key', windowId, keys: chord(step.key, primary) }]
     case 'scroll': return [{ op: 'scroll', windowId, direction: step.deltaY >= 0 ? 'down' : 'up', amount: Math.max(1, Math.round(Math.abs(step.deltaY) / 120)), ...center(undefined) }]
     case 'back': return [{ op: 'key', windowId, keys: primary === 'cmd' ? ['cmd', '['] : ['alt', 'left'] }]
   }
+}
+
+/** Ref of a window in the list the model sees. */
+export function windowRef(window: Pick<ComputerWindow, 'id'>): string {
+  return `w${window.id}`
 }
 
 export function computerDriver(options: ComputerDriverOptions): ScreenDriver & { front(signal?: AbortSignal): Promise<ComputerWindow | undefined> } {
@@ -283,14 +318,28 @@ export function computerDriver(options: ComputerDriverOptions): ScreenDriver & {
   const shotMax = options.shotMax ?? 1024
   let last: Last | undefined
 
-  async function front(signal?: AbortSignal): Promise<ComputerWindow | undefined> {
+  /** Windows the agent may use, front first: on screen, big enough, not Updraft's own. */
+  async function usable(signal?: AbortSignal): Promise<ComputerWindow[]> {
     const own = options.ownPids?.() ?? new Set<number>()
     const windows = await computer.windows(signal ? { signal } : {})
-    return windows.find(window => window.onScreen && !own.has(window.pid) && window.bounds.width > 40 && window.bounds.height > 40)
+    return windows.filter(window => window.onScreen && !own.has(window.pid) && window.bounds.width > 40 && window.bounds.height > 40)
+  }
+
+  async function front(signal?: AbortSignal): Promise<ComputerWindow | undefined> {
+    return (await usable(signal))[0]
+  }
+
+  /** Bring a window forward; a launch leaves its app in the background. */
+  async function focus(windowId: number, signal?: AbortSignal): Promise<string> {
+    const result = await computer.act({ op: 'focus', windowId }, signal ? { signal } : {})
+    return result.note
   }
 
   return {
     front,
+    async windows(signal): Promise<ScreenWindow[]> {
+      return (await usable(signal)).map((window, index) => ({ ref: windowRef(window), app: window.app, title: window.title, front: index === 0 }))
+    },
     async tree(signal) {
       const map = options.map()
       const window = await front(signal)
@@ -314,7 +363,17 @@ export function computerDriver(options: ComputerDriverOptions): ScreenDriver & {
       const call = signal ? { signal } : {}
       if (step.do === 'open') {
         const result = await computer.act({ op: 'launch', app: step.app }, call)
-        return { note: result.note }
+        const name = step.app.toLowerCase().replace(/\.(exe|app)$/u, '')
+        const opened = result.windowId ?? (await usable(signal)).find(window => window.app.toLowerCase().includes(name) || window.title.toLowerCase().includes(name))?.id
+        if (opened !== undefined) await focus(opened, signal)
+        return { note: opened !== undefined ? `${result.note}; it is in front` : result.note }
+      }
+      if (step.do === 'focus') {
+        const id = Number(/^w(\d+)$/u.exec(step.window)?.[1])
+        const window = (await usable(signal)).find(item => item.id === id)
+        if (!window) throw new Error(`window ${step.window} is not open; read the window list again`)
+        await focus(window.id, signal)
+        return { note: `${window.app} is in front` }
       }
       if (step.do === 'navigate') {
         // Only web addresses, never a file or another app's scheme.
@@ -329,7 +388,7 @@ export function computerDriver(options: ComputerDriverOptions): ScreenDriver & {
         const result = await computer.act({ op: 'steps', windowId, steps: [
           { op: 'key', windowId, keys: [primary, 'l'] },
           { op: 'type', windowId, text: address.href },
-          { op: 'key', windowId, keys: ['enter'] },
+          { op: 'key', windowId, keys: [primary === 'cmd' ? 'return' : 'enter'] },
         ] }, call)
         return { note: result.note }
       }
