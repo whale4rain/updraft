@@ -9,7 +9,8 @@ import { Context } from '@tnega/core'
 import { tools } from '@tnega/tools'
 import { browserPlaywright } from '@tnega/browser-playwright'
 import { toolBrowser } from '@tnega/tool-browser'
-import { startUpdraft, deepseek } from '@updraft/server'
+import { startBrowserRun } from '@updraft/browser-driver'
+import { deepseek } from '@updraft/model'
 import { startShop } from './shop.mjs'
 import { TASKS, cost } from './tasks.mjs'
 
@@ -76,7 +77,7 @@ async function tnegaArm(task) {
 async function updraftArm(task) {
   const shop = await startShop()
   const base = `http://127.0.0.1:${shop.address().port}`
-  const server = await startUpdraft({ port: 0, llm: deepseek(MODEL), reasoningEffort: 'low', holdBaseMs: 0, autoGo: true, ...(process.env.LOG_DIR ? { logPath: `${process.env.LOG_DIR}/${task.id}-${Date.now()}.jsonl` } : {}), ...(process.env.IMAGES ? { images: process.env.IMAGES } : {}) })
+  const server = await startBrowserRun({ llm: deepseek(MODEL), reasoningEffort: 'low', holdBaseMs: 0, autoGo: true, ...(process.env.LOG_DIR ? { logPath: `${process.env.LOG_DIR}/${task.id}-${Date.now()}.jsonl` } : {}), ...(process.env.IMAGES ? { images: process.env.IMAGES } : {}) })
   const usage = { hit: 0, miss: 0, out: 0, modelMs: 0 }
   let steps = 0
   let answer = null

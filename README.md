@@ -1,10 +1,13 @@
 # Updraft
 
-A fast screen agent. It watches a live screen stream instead of asking for
-screenshots, shows each action's intent (target box, cursor path) as Ready
-before it runs, and lets you cancel a step, take the mouse, or correct it in
-words at any time. One low-effort model (DeepSeek Flash by default) does
-everything.
+A fast screen agent that lives on your screen. A small floating bar takes
+what you type or say; a see-through layer over the whole screen shows the
+agent's cursor gliding to its target and what it is about to do, before it
+does it. You can cancel any step (Esc), say "stop", or just use your mouse:
+the agent pauses the moment you do. Steps that send, pay, delete or open a
+new site wait for your Go. One low-effort model (DeepSeek Flash) does
+everything, and it watches the screen as live video instead of asking for a
+screenshot each step.
 
 Design: [`docs/design/updraft-design.html`](docs/design/updraft-design.html).
 
@@ -13,19 +16,20 @@ Design: [`docs/design/updraft-design.html`](docs/design/updraft-design.html).
 ```sh
 git submodule update --init
 pnpm install
-pnpm build                      # the web UI
-pnpm updraft --demo             # a sample page; or --url https://…
+pnpm updraft          # builds and starts the app
 ```
 
-Open <http://127.0.0.1:4710>. Options: `--port`, `--model`, `--effort`
-(default `low`), `--hold <ms>` (shortest Ready hold), `--headed`,
-`--browser <path>`, `--log <file.jsonl>`, `--images auto|changes|keyframes|none`
-(which pictures the model gets; `auto` sends words and adds a picture only
-when the page has little text or a step went wrong).
+The bar appears at the bottom of your screen. On first start it asks for
+your DeepSeek key (kept in the OS keychain), or set `DEEPSEEK_API_KEY`.
+`Ctrl+Shift+Space` (`Cmd+Shift+Space` on a Mac) brings the bar back after
+Hide. **Talk** turns on voice: speak a task, say "go" or "cancel" for a
+waiting step, "stop" to stop; Updraft says its answers and questions out
+loud, and stops talking when you talk over it.
 
-The model key comes from `DEEPSEEK_API_KEY` (`DEEPSEEK_BASE_URL` to point
-elsewhere). Behind an HTTPS proxy, Node needs `NODE_USE_ENV_PROXY=1` and the
-proxy's CA in `NODE_EXTRA_CA_CERTS`.
+It reads and drives apps with [cua-driver](https://cua.ai/docs/cua-driver)
+through tnega's computer seam (Windows and macOS; install it once, or set
+`TNEGA_CUA_DRIVER`). The screen video uses the OS screen-capture permission;
+Updraft's own windows are left out of the capture on Windows and macOS.
 
 ## How it works
 
@@ -36,15 +40,21 @@ proxy's CA in `NODE_EXTRA_CA_CERTS`.
 | `packages/versions` | one version counter, the input lease, commit validation (your input always wins) |
 | `packages/loop` | the one-model loop: moments, batches of 1–4 steps with expects, compaction |
 | `packages/log` | the session's durable event log and a replay check |
-| `apps/server` | a Playwright browser, the loop, and the HTTP API (SSE out, POST in) |
-| `apps/web` | the screen-first UI |
+| `packages/model` | the one model: DeepSeek Flash at low effort |
+| `packages/computer-driver` | the loop's screen on your computer: the window in front as a tree, steps as real input (tnega `ctx.computer`) |
+| `packages/voice` | voice mode's decisions: which words are Go / Cancel / Stop, what to say out loud |
+| `packages/browser-driver` | the loop on a headless browser, for evals and tests only |
+| `apps/desktop` | the app: the overlay, the floating bar, the screen video, voice (Electron) |
 | `evals/gate` | the speed gate: 6 browser tasks, Updraft against tnega's browser tools |
 
-tnega is a pinned git submodule (`tnega/`); Updraft uses its LLM client and
-browser packages and never edits them from here.
+tnega is a pinned git submodule (`tnega/`); Updraft uses its LLM client,
+computer, speech and voice-client packages and never edits them from here.
 
 ## Checks
 
 `pnpm typecheck`, `pnpm lint`, `pnpm test`. The browser test in
-`apps/server/test` launches Chromium (set `UPDRAFT_BROWSER` to a binary if
-Playwright cannot find one).
+`packages/browser-driver/test` launches Chromium (set `UPDRAFT_BROWSER` to a
+binary if Playwright cannot find one). `pnpm --filter @updraft/desktop smoke`
+runs the real app on a virtual X screen (Linux: Xvfb, openbox, xcompmgr,
+ImageMagick) next to a Chromium window, with the real model, and saves
+screenshots; only cua-driver is swapped for a CDP stand-in there.

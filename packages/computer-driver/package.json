@@ -1,0 +1,18 @@
+{
+  "name": "@updraft/computer-driver",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tnega/browser": "workspace:*",
+    "@tnega/computer": "workspace:*",
+    "@updraft/intent": "workspace:*",
+    "@updraft/loop": "workspace:*"
+  },
+  "devDependencies": {
+    "@tnega/core": "workspace:*"
+  }
+}

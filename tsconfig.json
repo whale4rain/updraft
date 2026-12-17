@@ -17,5 +17,5 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["scripts/**/*.ts", "packages/**/*.ts", "vitest.config.ts", "apps/server/src/**/*.ts"]
+  "include": ["scripts/**/*.ts", "packages/**/*.ts", "vitest.config.ts"]
 }

@@ -28,7 +28,9 @@ cancel or override. The design is `docs/design/updraft-design.html`.
 - TypeScript strict, no `any`, type assertions or lint-disable comments to get
   past an error. Tests sit in each package's `test/`; web tests next to the
   source.
-- UI: colours only from the variables in `apps/web/src/styles.css`, light and
+- Updraft is an app on the person's screen (`apps/desktop`): a floating bar
+  and a click-through overlay. Never a web page or a demo site.
+- UI: colours only from the variables in `apps/desktop/src/tokens.css`, light and
   dark together; pink is reserved for the agent (its cursor, target and the
   things that need the person). Words on buttons; every control reachable by
   keyboard; motion respects `prefers-reduced-motion`.

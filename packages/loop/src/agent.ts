@@ -1,12 +1,13 @@
 import type { LLMAdapter, LLMCompletion } from '@tnega/agent'
 import type { ModelMessage, ModelToolCall } from '@tnega/session'
+import type { ToolDefinition } from '@tnega/tools'
 import { advance, describe, guard, holdMs, isSettled, parseStep, type Intent, type IntentState, type IntentStep } from '@updraft/intent'
 import { EventLog } from '@updraft/log'
 import type { Watcher } from '@updraft/stream'
 import { InputLease, VersionClock, validateCommit } from '@updraft/versions'
 import { DEFAULT_COMPACTION, cutPoint, estimateTokens, fold, summarize, type CompactionPolicy } from './compact.js'
 import { Eye, expectMet, type ImageMode, targetNow, targetRead, type Moment } from './observe.js'
-import { LOOP_TOOLS, SYSTEM_PROMPT } from './prompt.js'
+import { loopTools, systemPrompt, type Surface } from './prompt.js'
 import type { LoopEvent, LoopStatus, ScreenDriver } from './types.js'
 
 export interface UpdraftOptions {
@@ -35,6 +36,8 @@ export interface UpdraftOptions {
   images?: ImageMode
   /** When to fold older moments into a task log; false turns compaction off. */
   compaction?: Partial<CompactionPolicy> | false
+  /** A browser page (default) or the person's whole screen: picks the prompt and the steps offered. */
+  surface?: Surface
 }
 
 interface PendingCompaction {
@@ -61,7 +64,7 @@ export class Updraft {
   readonly clock: VersionClock
   readonly lease: InputLease
   readonly log: EventLog
-  readonly messages: ModelMessage[] = [{ role: 'system', content: SYSTEM_PROMPT }]
+  readonly messages: ModelMessage[]
   private readonly _eye: Eye
   private readonly _listeners = new Set<(event: LoopEvent) => void>()
   private readonly _inbox: string[] = []
@@ -81,8 +84,11 @@ export class Updraft {
   private _quiet = 0
   private _taskFinished = false
   private readonly _policy: CompactionPolicy | undefined
+  private readonly _tools: ToolDefinition[]
 
   constructor(private readonly _options: UpdraftOptions) {
+    this.messages = [{ role: 'system', content: systemPrompt(_options.surface) }]
+    this._tools = loopTools(_options.surface)
     this.clock = _options.clock ?? new VersionClock()
     this.lease = _options.lease ?? new InputLease()
     this.log = _options.log ?? new EventLog()
@@ -273,7 +279,7 @@ export class Updraft {
     this._thinking = controller
     const started = Date.now()
     try {
-      const completion = await this._options.llm.complete(this.messages, LOOP_TOOLS, {
+      const completion = await this._options.llm.complete(this.messages, this._tools, {
         signal: controller.signal,
         ...(this._options.model ? { model: this._options.model } : {}),
         ...(this._options.reasoningEffort ? { reasoningEffort: this._options.reasoningEffort } : {}),
@@ -315,7 +321,7 @@ export class Updraft {
     const pending: PendingCompaction = {
       cut,
       started: Date.now(),
-      promise: summarize(this._options.llm, snapshot, policy.keepRecent, this._options.model ? { model: this._options.model } : {})
+      promise: summarize(this._options.llm, snapshot, policy.keepRecent, { tools: this._tools, ...(this._options.model ? { model: this._options.model } : {}) })
         .then(log => { pending.log = log })
         .catch(() => { pending.failed = true }),
     }
@@ -355,7 +361,7 @@ export class Updraft {
     const before = this._tokens()
     let log: string
     try {
-      log = await summarize(this._options.llm, this.messages.slice(0, cut), 0, this._options.model ? { model: this._options.model } : {})
+      log = await summarize(this._options.llm, this.messages.slice(0, cut), 0, { tools: this._tools, ...(this._options.model ? { model: this._options.model } : {}) })
     } catch {
       return
     }

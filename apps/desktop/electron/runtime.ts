@@ -1,0 +1,195 @@
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { homedir } from 'node:os'
+import type { CompleteOptions, LLMAdapter } from '@tnega/agent'
+import { computerCua } from '@tnega/computer-cua'
+import { Context } from '@tnega/core'
+import { SpeechError } from '@tnega/speech'
+import { speechDeepSeek } from '@tnega/speech-deepseek'
+import { computerDriver } from '@updraft/computer-driver'
+import { EventLog } from '@updraft/log'
+import { Updraft } from '@updraft/loop'
+import { deepseek } from '@updraft/model'
+import { Watcher, type Frame, type FrameSource } from '@updraft/stream'
+import type { SpeechMessage } from './bridge.js'
+
+/**
+ * Everything behind the windows: the screen video as frames, the one model,
+ * tnega's computer seam for the real mouse and keys, and tnega's speech seam
+ * for voice. The composition happens here, as in tnega's runtime package.
+ */
+
+export interface RuntimeOptions {
+  apiKey: () => Promise<string | undefined>
+  display: () => { bounds: { x: number; y: number; width: number; height: number }; scaleFactor: number }
+  ownPids: () => ReadonlySet<number>
+  openUrl: (url: string) => Promise<void>
+  platform: NodeJS.Platform
+}
+
+export interface Runtime {
+  agent: Updraft
+  /** A driver call is sending input right now; only then is input on the screen the agent's. */
+  sendingInput(): boolean
+  frame(jpeg: Uint8Array, width: number, height: number): void
+  transcribe(wav: Uint8Array): Promise<{ text?: string; error?: string }>
+  speak(text: string, send: (message: SpeechMessage) => void): Promise<string>
+  stopSpeaking(): void
+  voices(): Promise<readonly string[]>
+  /** A global input hook for keys, clicks and wheels, when the OS allows one; returns how to stop it. */
+  inputHook(onInput: (kind: 'pointer' | 'keys' | 'wheel') => void): Promise<() => void>
+  close(): Promise<void>
+}
+
+/** A model whose key is read on every call, so a key saved in the bar applies at once. */
+function keyedModel(apiKey: () => Promise<string | undefined>): LLMAdapter {
+  let cached: { key: string; adapter: LLMAdapter } | undefined
+  const current = async (): Promise<LLMAdapter> => {
+    const key = await apiKey()
+    if (!key) throw new Error('add your DeepSeek key in the bar first')
+    if (cached?.key !== key) cached = { key, adapter: deepseek({ apiKey: key }) }
+    return cached.adapter
+  }
+  return {
+    complete: async (messages, tools, options: CompleteOptions) => (await current()).complete(messages, tools, options),
+  }
+}
+
+const SPEECH_WORDS: Record<string, string> = {
+  'no-key': 'Add your DeepSeek key first.',
+  'bad-key': 'DeepSeek refused the key.',
+  'no-balance': 'The DeepSeek account has no balance left.',
+  busy: 'Too many recordings at once; try again.',
+  'too-long': 'That was too long to recognise in one go.',
+  'bad-audio': 'That recording could not be read.',
+  unavailable: 'Speech recognition is not reachable right now.',
+}
+
+/** Parts a smoke test swaps: the computer seam's Provider and the model. */
+export interface RuntimeParts {
+  computer?: { name: string; apply: (ctx: Context) => void }
+  llm?: LLMAdapter
+}
+
+export async function startRuntime(options: RuntimeOptions, parts: RuntimeParts = {}): Promise<Runtime> {
+  const ctx = new Context()
+  // The driver process stops when its plugin is disposed.
+  const computerPlugin = parts.computer ? ctx.plugin(parts.computer) : ctx.plugin(computerCua, { observe: 'off' })
+  const speechPlugin = ctx.plugin(speechDeepSeek, { apiKey: options.apiKey })
+  await computerPlugin
+  await speechPlugin
+
+  const listeners = new Set<(frame: Omit<Frame, 'seq' | 't'>) => void>()
+  const source: FrameSource = {
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+  }
+  const watcher = new Watcher(source)
+  const scale = (): number => options.display().scaleFactor || 1
+  const driver = computerDriver({
+    computer: ctx.computer,
+    map: () => {
+      const display = options.display()
+      // The driver reports physical pixels on Windows, points on macOS.
+      return { display: display.bounds, ...(options.platform === 'win32' ? { toPoints: (value: number) => value / scale() } : {}) }
+    },
+    ownPids: options.ownPids,
+    openUrl: options.openUrl,
+    primary: options.platform === 'darwin' ? 'cmd' : 'ctrl',
+  })
+  let inFlight = 0
+  const agent = new Updraft({
+    llm: parts.llm ?? keyedModel(options.apiKey),
+    driver: {
+      tree: signal => driver.tree(signal),
+      async act(step, signal) {
+        inFlight += 1
+        try {
+          return await driver.act(step, signal)
+        } finally {
+          inFlight -= 1
+        }
+      },
+    },
+    watcher,
+    surface: 'desktop',
+    reasoningEffort: 'low',
+    log: new EventLog(join(homedir(), '.updraft', 'log.jsonl')),
+  })
+
+  let speaking: AbortController | undefined
+  let nextSpeech = 0
+
+  return {
+    agent,
+    sendingInput: () => inFlight > 0,
+    frame(jpeg, width, height) {
+      if (!width || !height || !jpeg.byteLength) return
+      const frame = { data: Buffer.from(jpeg).toString('base64'), width, height }
+      for (const listener of listeners) listener(frame)
+    },
+    async transcribe(wav) {
+      try {
+        const transcript = await ctx.speech.transcribe({ audio: wav, type: 'audio/wav' })
+        return { text: transcript.text }
+      } catch (error) {
+        return { error: error instanceof SpeechError ? SPEECH_WORDS[error.code] ?? error.message : error instanceof Error ? error.message : String(error) }
+      }
+    },
+    async speak(text, send) {
+      speaking?.abort()
+      const controller = new AbortController()
+      speaking = controller
+      const id = `s${++nextSpeech}`
+      void (async () => {
+        try {
+          const audio = await ctx.speech.speak({ text, signal: controller.signal })
+          for await (const chunk of audio.chunks) {
+            if (controller.signal.aborted) return
+            send({ id, type: 'audio', rate: audio.sampleRate, data: chunk })
+          }
+          send({ id, type: 'end' })
+        } catch (error) {
+          if (!controller.signal.aborted) send({ id, type: 'error', message: error instanceof SpeechError ? SPEECH_WORDS[error.code] ?? error.message : String(error) })
+        }
+      })()
+      return id
+    },
+    stopSpeaking() {
+      speaking?.abort()
+      speaking = undefined
+    },
+    async voices() {
+      return (await ctx.speech.status()).voices
+    },
+    async inputHook(onInput) {
+      // Optional: a prebuilt native hook. Without it, pointer moves are still seen by polling.
+      try {
+        const hook: unknown = createRequire(import.meta.url)('uiohook-napi')
+        const io = hook && typeof hook === 'object' ? Reflect.get(hook, 'uIOhook') : undefined
+        if (!io || typeof io !== 'object') return () => {}
+        const on = Reflect.get(io, 'on')
+        const start = Reflect.get(io, 'start')
+        const stop = Reflect.get(io, 'stop')
+        if (typeof on !== 'function' || typeof start !== 'function' || typeof stop !== 'function') return () => {}
+        on.call(io, 'keydown', () => onInput('keys'))
+        on.call(io, 'mousedown', () => onInput('pointer'))
+        on.call(io, 'wheel', () => onInput('wheel'))
+        start.call(io)
+        return () => { stop.call(io) }
+      } catch {
+        return () => {}
+      }
+    },
+    async close() {
+      agent.stop()
+      speaking?.abort()
+      watcher.dispose()
+      agent.lease.dispose()
+      await speechPlugin.dispose()
+      await computerPlugin.dispose()
+    },
+  }
+}

@@ -1,0 +1,41 @@
+@import './tokens.css';
+
+body.overlay, html { width: 100vw; height: 100vh; pointer-events: none; }
+
+/* The screen's edges glow while the agent has the screen. */
+.edge {
+  position: fixed; inset: 0; opacity: 0;
+  box-shadow: inset 0 0 0 3px var(--agent), inset 0 0 48px var(--agent-wash);
+  transition: opacity 260ms ease;
+}
+.edge-on { opacity: 1; }
+.edge-thinking { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.55; } }
+
+.target {
+  position: fixed; border-radius: 9px;
+  box-shadow: 0 0 0 2.5px var(--agent), 0 0 0 7px var(--agent-wash);
+  transition: left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease;
+}
+.target-running { background: var(--agent-wash); }
+.target-risky { box-shadow: 0 0 0 2.5px var(--agent), 0 0 0 9px var(--agent-wash), 0 0 24px var(--agent); }
+
+.cursor {
+  position: fixed; left: 0; top: 0;
+  transition-property: transform; transition-timing-function: cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.cursor svg { position: absolute; left: -2px; top: -2px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.cursor path { fill: var(--agent); stroke: #ffffff; stroke-width: 1.6; stroke-linejoin: round; }
+
+.chip {
+  position: absolute; left: 18px; top: 24px; margin: 0;
+  max-width: 380px; width: max-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 6px 10px; border-radius: 9px;
+  background: var(--agent); color: var(--on-agent); font-size: var(--text-sm); box-shadow: var(--shadow);
+}
+.chip b { font-weight: 650; margin-inline-end: 4px; }
+.hold {
+  position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+  background: rgba(255, 255, 255, 0.85); transform-origin: left; animation: hold linear forwards;
+}
+@keyframes hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }

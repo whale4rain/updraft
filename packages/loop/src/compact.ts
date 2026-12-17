@@ -1,5 +1,6 @@
 import type { LLMAdapter } from '@tnega/agent'
 import type { ModelMessage } from '@tnega/session'
+import type { ToolDefinition } from '@tnega/tools'
 import { LOOP_TOOLS } from './prompt.js'
 
 /**
@@ -76,9 +77,9 @@ export function cutPoint(messages: readonly ModelMessage[], keepRecent: number):
 }
 
 /** Ask the same model, on the same cached prefix and tools, for the task log. */
-export async function summarize(llm: LLMAdapter, messages: readonly ModelMessage[], keepRecent: number, options: { model?: string; signal?: AbortSignal } = {}): Promise<string> {
+export async function summarize(llm: LLMAdapter, messages: readonly ModelMessage[], keepRecent: number, options: { model?: string; signal?: AbortSignal; tools?: ToolDefinition[] } = {}): Promise<string> {
   const instruction: ModelMessage = { role: 'system', content: COMPACT_INSTRUCTION.replace('{keep}', String(keepRecent)) }
-  const completion = await llm.complete([...messages, instruction], LOOP_TOOLS, {
+  const completion = await llm.complete([...messages, instruction], options.tools ?? LOOP_TOOLS, {
     reasoningEffort: 'low',
     maxTokens: 1_500,
     ...(options.model ? { model: options.model } : {}),

@@ -9,6 +9,8 @@ packages:
   - tnega/packages/browser/browser-playwright
   - tnega/packages/browser/tool-browser
   - tnega/packages/compaction
+  - tnega/packages/computer/computer
+  - tnega/packages/computer/computer-cua
   - tnega/packages/core
   - tnega/packages/fs/search-definition
   - tnega/packages/llm
@@ -18,9 +20,14 @@ packages:
   - tnega/packages/sandbox/sandbox
   - tnega/packages/session
   - tnega/packages/tools
+  - tnega/packages/voice/speech
+  - tnega/packages/voice/speech-deepseek
+  - tnega/packages/voice/voice-client
   - tnega/packages/web-kit
 
 onlyBuiltDependencies:
+  - electron
   - esbuild
 allowBuilds:
+  electron: true
   esbuild: true

@@ -1,8 +1,14 @@
 import type { ToolDefinition } from '@tnega/tools'
 
-export const SYSTEM_PROMPT = `You are Updraft, a fast agent that uses a web browser for the person.
+/** What Updraft drives: one browser page (evals, tests) or the person's whole screen. */
+export type Surface = 'browser' | 'desktop'
 
-You see the screen as a stream. After your steps you get a moment: the time, the screen version, the page in words (things you can use carry a [ref] such as [e12]), only what changed when the page is the same, and sometimes an image: the whole screen, or a crop of the area that changed.
+const OPENING: Record<Surface, string> = {
+  browser: 'You are Updraft, a fast agent that uses a web browser for the person.',
+  desktop: 'You are Updraft, a fast agent that uses the person\'s computer for them, live on their screen. The words of a moment are the controls of the window in front; its title says which app it is. To use another app, call act with {"do":"open","app":"<name>"}; to open a web address, navigate opens it in the browser.',
+}
+
+const BODY = `You see the screen as a stream. After your steps you get a moment: the time, the screen version, the page in words (things you can use carry a [ref] such as [e12]), only what changed when the page is the same, and sometimes an image: the whole screen, or a crop of the area that changed.
 
 How to act:
 - Call act with 1 to 4 steps. When you are sure of the next steps (filling a form, a known path of clicks), send them together; when the next step depends on what appears, send one.
@@ -14,9 +20,17 @@ How to act:
 - When the task is finished, call done with a short answer. Use ask only when you need the person's choice.
 Be brief: no explanations outside the tools.`
 
+export function systemPrompt(surface: Surface = 'browser'): string {
+  return `${OPENING[surface]}\n\n${BODY}`
+}
+
+export const SYSTEM_PROMPT = systemPrompt('browser')
+
 const noop = (): undefined => undefined
 
-export const LOOP_TOOLS: ToolDefinition[] = [
+export function loopTools(surface: Surface = 'browser'): ToolDefinition[] {
+  const ops = ['click', 'type', 'select', 'press', 'scroll', 'hover', 'navigate', 'back', ...(surface === 'desktop' ? ['open'] : []), 'wait']
+  return [
   {
     schema: {
       name: 'act',
@@ -31,7 +45,7 @@ export const LOOP_TOOLS: ToolDefinition[] = [
             items: {
               type: 'object',
               properties: {
-                do: { type: 'string', enum: ['click', 'type', 'select', 'press', 'scroll', 'hover', 'navigate', 'back', 'wait'] },
+                do: { type: 'string', enum: ops },
                 ref: { type: 'string', description: 'Element ref from the latest moment, e.g. e12 (click, type, select, hover).' },
                 text: { type: 'string', description: 'Text to type; replaces the field value.' },
                 submit: { type: 'boolean', description: 'Press Enter after typing.' },
@@ -39,6 +53,7 @@ export const LOOP_TOOLS: ToolDefinition[] = [
                 key: { type: 'string', description: 'Key or chord, e.g. Enter, Control+A (press).' },
                 deltaY: { type: 'number', description: 'Pixels to scroll; negative scrolls up.' },
                 url: { type: 'string', description: 'Address to open (navigate).' },
+                ...(surface === 'desktop' ? { app: { type: 'string', description: 'App to start or bring to the front (open), e.g. Notepad.' } } : {}),
                 ms: { type: 'number', description: 'Longest wait; returns early when the screen changes (wait).' },
                 why: { type: 'string', description: 'A few words: why this step.' },
                 expect: { type: 'string', description: 'A few words that will be visible after this step.' },
@@ -70,3 +85,6 @@ export const LOOP_TOOLS: ToolDefinition[] = [
     execute: noop,
   },
 ]
+}
+
+export const LOOP_TOOLS: ToolDefinition[] = loopTools('browser')

@@ -5,10 +5,10 @@
   "type": "module",
   "description": "Updraft: a fast screen agent that watches the screen and shows its intent before it acts",
   "scripts": {
-    "updraft": "node --disable-warning=ExperimentalWarning --experimental-strip-types --experimental-transform-types --experimental-loader ./tnega/scripts/ts-import-loader.mjs apps/server/src/main.ts",
-    "build": "pnpm --filter @updraft/web build",
+    "updraft": "pnpm --filter @updraft/desktop start",
+    "build": "pnpm --filter @updraft/desktop build",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/desktop/tsconfig.json && tsc -p apps/desktop/tsconfig.main.json",
     "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {

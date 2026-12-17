@@ -2,17 +2,17 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['tnega/**', '**/dist/**', '**/node_modules/**', 'coverage/**'] },
+  { ignores: ['tnega/**', '**/dist/**', '**/out/**', '**/node_modules/**', 'coverage/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['evals/**/*.mjs'],
+    files: ['evals/**/*.mjs', 'apps/desktop/scripts/**/*.mjs'],
     languageOptions: {
-      globals: { console: 'readonly', fetch: 'readonly', process: 'readonly', setTimeout: 'readonly', URL: 'readonly', URLSearchParams: 'readonly' },
+      globals: { console: 'readonly', fetch: 'readonly', process: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly', URL: 'readonly', URLSearchParams: 'readonly' },
     },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
+    files: ['apps/desktop/src/**/*.{ts,tsx}'],
     languageOptions: {
       globals: {
         AbortController: 'readonly', AbortSignal: 'readonly', HTMLDialogElement: 'readonly', HTMLElement: 'readonly',

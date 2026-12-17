@@ -15,6 +15,8 @@ export type IntentStep =
   | { do: 'scroll'; deltaY: number }
   | { do: 'navigate'; url: string }
   | { do: 'back' }
+  /** Start or bring forward an app by its name (desktop only). */
+  | { do: 'open'; app: string }
   | { do: 'wait'; ms: number }
 
 export type IntentState = 'proposed' | 'ready' | 'running' | 'done' | 'cancelled' | 'stale' | 'failed'
@@ -115,7 +117,7 @@ export function guard(step: IntentStep, target: TargetRead | undefined, context:
 
 /** How long a low-risk intent stays Ready before it runs: the cursor glide. */
 export function holdMs(step: IntentStep, from: { x: number; y: number } | undefined, box: Box | undefined, base = 250, max = 450): number {
-  if (step.do === 'wait' || step.do === 'scroll' || step.do === 'back' || step.do === 'navigate' || step.do === 'press') return 0
+  if (step.do === 'wait' || step.do === 'scroll' || step.do === 'back' || step.do === 'navigate' || step.do === 'press' || step.do === 'open') return 0
   if (!from || !box) return base
   const distance = Math.hypot(box.x + box.width / 2 - from.x, box.y + box.height / 2 - from.y)
   return Math.round(Math.min(max, base + distance / 8))
@@ -134,6 +136,7 @@ export function describe(intent: Pick<Intent, 'step' | 'target'>): string {
     case 'scroll': return `Scroll ${step.deltaY >= 0 ? 'down' : 'up'}`
     case 'navigate': return `Open ${step.url}`
     case 'back': return 'Go back'
+    case 'open': return `Open the app ${step.app}`
     case 'wait': return `Wait ${Math.round(step.ms / 100) / 10} s`
   }
 }
@@ -172,6 +175,10 @@ export function parseStep(value: unknown): IntentStep | undefined {
       return typeof url === 'string' && url.length > 0 ? { do: 'navigate', url } : undefined
     }
     case 'back': return { do: 'back' }
+    case 'open': {
+      const app = get('app')
+      return typeof app === 'string' && app.trim().length > 0 && app.length <= 80 ? { do: 'open', app: app.trim() } : undefined
+    }
     case 'wait': {
       const ms = Number(get('ms') ?? 1_000)
       return Number.isFinite(ms) ? { do: 'wait', ms: Math.max(0, Math.min(10_000, ms)) } : undefined

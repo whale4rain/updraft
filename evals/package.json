@@ -8,7 +8,8 @@
     "@tnega/core": "workspace:*",
     "@tnega/tool-browser": "workspace:*",
     "@tnega/tools": "workspace:*",
-    "@updraft/server": "workspace:*",
+    "@updraft/browser-driver": "workspace:*",
+    "@updraft/model": "workspace:*",
     "@updraft/stream": "workspace:*"
   }
 }

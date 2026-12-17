@@ -1,0 +1,22 @@
+{
+  "name": "@updraft/browser-driver",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tnega/agent": "workspace:*",
+    "@tnega/browser": "workspace:*",
+    "@tnega/browser-playwright": "workspace:*",
+    "@updraft/intent": "workspace:*",
+    "@updraft/log": "workspace:*",
+    "@updraft/loop": "workspace:*",
+    "@updraft/model": "workspace:*",
+    "@updraft/stream": "workspace:*"
+  },
+  "devDependencies": {
+    "@tnega/session": "workspace:*"
+  }
+}

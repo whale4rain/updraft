@@ -4,7 +4,7 @@
  * proxy's CA in NODE_EXTRA_CA_CERTS).
  */
 import { createServer } from 'node:http'
-import { startUpdraft } from '../apps/server/src/index.js'
+import { startBrowserRun } from '../packages/browser-driver/src/index.js'
 
 const PAGE = `<!doctype html><title>Team</title><h1 id="h">Team settings</h1>
 <ul>${['Billing', 'Members', 'Roles', 'Webhooks', 'Audit log'].map(name => `<li>${name} <button onclick="openPanel('${name}')">Edit</button></li>`).join('')}</ul>
@@ -15,7 +15,7 @@ const site = createServer((_req, res) => { res.writeHead(200, { 'content-type': 
 await new Promise<void>(done => site.listen(0, '127.0.0.1', done))
 const address = site.address()
 const url = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/`
-const server = await startUpdraft({ port: 0, startUrl: url, holdBaseMs: 0 })
+const server = await startBrowserRun({ startUrl: url, holdBaseMs: 0 })
 const started = Date.now()
 server.agent.on(event => {
   const t = ((Date.now() - started) / 1000).toFixed(1)

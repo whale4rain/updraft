@@ -1,0 +1,48 @@
+{
+  "name": "@updraft/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Updraft on your screen: a floating bar and a see-through layer that shows the agent's intent.",
+  "type": "module",
+  "main": "out/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.main.json",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "@tnega/agent": "workspace:*",
+    "@tnega/browser": "workspace:*",
+    "@tnega/computer": "workspace:*",
+    "@tnega/computer-cua": "workspace:*",
+    "@tnega/core": "workspace:*",
+    "@tnega/llm": "workspace:*",
+    "@tnega/speech": "workspace:*",
+    "@tnega/speech-deepseek": "workspace:*",
+    "@tnega/voice-client": "workspace:*",
+    "@updraft/computer-driver": "workspace:*",
+    "@updraft/intent": "workspace:*",
+    "@updraft/log": "workspace:*",
+    "@updraft/loop": "workspace:*",
+    "@updraft/model": "workspace:*",
+    "@updraft/stream": "workspace:*",
+    "@updraft/versions": "workspace:*",
+    "@updraft/voice": "workspace:*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^44.4.3",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3",
+    "vite": "^7.0.0",
+    "vitest": "^4.1.11",
+    "playwright-core": "1.63.0"
+  }
+}
